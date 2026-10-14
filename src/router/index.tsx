@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom'
 import MainLayout from '@/components/layout/MainLayout'
 import DashboardPage from '@/pages/DashboardPage'
+import PerfilPage from '@/pages/PerfilPage'
 import CampanhasPage from '@/features/campanhas/pages/CampanhasPage'
 import NovaCampanhaPage from '@/features/campanhas/pages/NovaCampanhaPage'
 import DetalhesCampanhaPage from '@/features/campanhas/pages/DetalhesCampanhaPage'
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
       { path: 'aprovacao/:id', element: <DetalheSolicitacaoPage /> },
       { path: 'vouchers', element: <VouchersPage /> },
       { path: 'vendas/nova', element: <NovaTransacaoPage /> },
+      { path: 'perfil', element: <PerfilPage /> },
     ],
   },
 ])
