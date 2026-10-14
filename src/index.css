@@ -22,6 +22,11 @@
     --destructive-foreground: 210 40% 98%;
     --ring: 221.2 83.2% 53.3%;
     --radius: 0.5rem;
+    /* Figma colors */
+    --figma-bg: #CBE1FF;
+    --figma-sidebar-active: #155DFC;
+    --figma-text: #475569;
+    --figma-user-name: #0F172A;
   }
 
   .dark {
