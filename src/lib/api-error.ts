@@ -1,0 +1,20 @@
+import { isAxiosError } from 'axios'
+
+export function getErrorMessage(error: unknown, fallback = 'Ocorreu um erro inesperado.'): string {
+  if (isAxiosError(error)) {
+    // Formato de erro padronizado documentado em docs/CONTEXTO_SISTEMA.md (seção 3.2/3.4) do
+    // repositório SQUAD-29-BACK: { "codigo": "...", "mensagem": "...", "campo": "..." }.
+    const data = error.response?.data as { mensagem?: string; message?: string } | undefined
+    if (data?.mensagem) return data.mensagem
+    if (data?.message) return data.message
+    if (error.code === 'ERR_NETWORK') return 'Não foi possível conectar ao servidor.'
+    if (error.response?.status === 401) return 'Sessão expirada. Faça login novamente.'
+    if (error.response?.status === 404) return 'Registro não encontrado.'
+    if (error.response?.status === 429) return 'Muitas requisições. Tente novamente em instantes.'
+    if (error.response && error.response.status >= 500) {
+      return 'Serviço temporariamente indisponível. Tente novamente em instantes.'
+    }
+  }
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
