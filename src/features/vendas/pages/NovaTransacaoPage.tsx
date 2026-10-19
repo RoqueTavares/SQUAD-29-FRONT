@@ -3,7 +3,7 @@ export default function NovaTransacaoPage() {
     <div>
       <h2 className="text-2xl font-bold">Nova Venda</h2>
       <p className="mt-1 text-muted-foreground">
-        Registro de transacao de compra — em desenvolvimento.
+        Registro de transação de compra — em desenvolvimento.
       </p>
     </div>
   )

@@ -1,12 +1,7 @@
 import { useState } from 'react'
 import { User, Camera, Save, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-
-const estadosBrasil = [
-  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS',
-  'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
-  'SP', 'SE', 'TO'
-]
+import { ESTADOS_BRASIL } from '@/lib/constants'
 
 export default function PerfilPage() {
   const navigate = useNavigate()
@@ -140,7 +135,7 @@ export default function PerfilPage() {
                   onChange={handleInputChange}
                   className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
                 >
-                  {estadosBrasil.map(estado => (
+                  {ESTADOS_BRASIL.map(estado => (
                     <option key={estado} value={estado}>{estado}</option>
                   ))}
                 </select>
