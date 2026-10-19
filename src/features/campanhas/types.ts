@@ -1,8 +1,6 @@
-export interface TipoBeneficio {
-  id: string
-  nome: string
-  descricao: string
-}
+import type { TipoBeneficio } from '@/features/tipos-beneficio/types'
+
+export type { TipoBeneficio }
 
 export interface TipoRegra {
   id: string
