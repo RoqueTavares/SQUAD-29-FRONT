@@ -748,6 +748,7 @@ const PAGE_SIZE = 5
 
 export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () => void }) {
   const { campanhas } = useAppContext()
+  const navigate = useNavigate()
   const [busca, setBusca] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('')
   const [filtroBeneficio, setFiltroBeneficio] = useState('')
@@ -939,6 +940,7 @@ export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () 
                       <td className="px-6 py-4 text-right">
                         <button
                           type="button"
+                          onClick={() => navigate(`/campanhas/${c.id}`)}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 border border-blue-200 hover:bg-blue-50 transition-all"
                         >
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
