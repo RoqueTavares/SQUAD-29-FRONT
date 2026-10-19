@@ -1,56 +1,106 @@
-import { createBrowserRouter, redirect } from 'react-router-dom'
+import { createBrowserRouter } from 'react-router-dom'
 import MainLayout from '@/components/layout/MainLayout'
+import ClienteLayout from '@/components/layout/ClienteLayout'
 import DashboardPage from '@/pages/DashboardPage'
 import PerfilPage from '@/pages/PerfilPage'
+import { AcessoNegadoPage, ErroRotaPage, NaoEncontradoPage } from '@/pages/StatusPage'
 import CampanhasPage from '@/features/campanhas/pages/CampanhasPage'
 import NovaCampanhaPage from '@/features/campanhas/pages/NovaCampanhaPage'
 import DetalhesCampanhaPage from '@/features/campanhas/pages/DetalhesCampanhaPage'
 import AprovacaoPage from '@/features/aprovacao/pages/AprovacaoPage'
 import DetalheSolicitacaoPage from '@/features/aprovacao/pages/DetalheSolicitacaoPage'
 import VouchersPage from '@/features/vouchers/pages/VouchersPage'
+import MeusVouchersPage from '@/features/vouchers/pages/MeusVouchersPage'
 import NovaTransacaoPage from '@/features/vendas/pages/NovaTransacaoPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
 import LojasPage from '@/features/lojas/pages/LojasPage'
 import CanaisPage from '@/features/canais/pages/CanaisPage'
 import TiposBeneficioPage from '@/features/tipos-beneficio/pages/TiposBeneficioPage'
+import { exigirAutenticacao, exigirPapel, exigirVisitante } from './guards'
+import type { Breadcrumb } from './breadcrumb'
 
-function exigirAutenticacao() {
-  if (!localStorage.getItem('token')) {
-    throw redirect('/login')
-  }
-  return null
-}
-
-function exigirVisitante() {
-  if (localStorage.getItem('token')) {
-    throw redirect('/')
-  }
-  return null
-}
+// `handle.breadcrumb` alimenta o caminho exibido no topo do layout interno (Header).
+const trilha = (...itens: Breadcrumb[]) => ({ breadcrumb: itens })
+const CAMPANHAS: Breadcrumb = { label: 'Campanhas', to: '/campanhas' }
+const APROVACAO: Breadcrumb = { label: 'Fila de Aprovação', to: '/aprovacao' }
+const CADASTROS: Breadcrumb = { label: 'Cadastros' }
 
 export const router = createBrowserRouter([
   {
-    path: '/login',
-    element: <LoginPage />,
-    loader: exigirVisitante,
-  },
-  {
-    path: '/',
-    element: <MainLayout />,
-    loader: exigirAutenticacao,
+    errorElement: <ErroRotaPage />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'campanhas', element: <CampanhasPage /> },
-      { path: 'campanhas/nova', element: <NovaCampanhaPage /> },
-      { path: 'campanhas/:id', element: <DetalhesCampanhaPage /> },
-      { path: 'aprovacao', element: <AprovacaoPage /> },
-      { path: 'aprovacao/:id', element: <DetalheSolicitacaoPage /> },
-      { path: 'vouchers', element: <VouchersPage /> },
-      { path: 'vendas/nova', element: <NovaTransacaoPage /> },
-      { path: 'lojas', element: <LojasPage /> },
-      { path: 'canais', element: <CanaisPage /> },
-      { path: 'tipos-beneficio', element: <TiposBeneficioPage /> },
-      { path: 'perfil', element: <PerfilPage /> },
+      {
+        path: '/login',
+        element: <LoginPage />,
+        loader: exigirVisitante,
+      },
+      {
+        path: '/acesso-negado',
+        element: <AcessoNegadoPage />,
+        loader: exigirAutenticacao,
+      },
+      {
+        // Área interna (Administrador e Gestor)
+        path: '/',
+        element: <MainLayout />,
+        loader: exigirPapel('admin', 'gestor'),
+        children: [
+          {
+            index: true,
+            element: <DashboardPage />,
+            handle: trilha(CAMPANHAS, { label: 'Console de Visão Geral' }),
+          },
+          { path: 'campanhas', element: <CampanhasPage />, handle: trilha(CAMPANHAS) },
+          {
+            path: 'campanhas/nova',
+            element: <NovaCampanhaPage />,
+            handle: trilha(CAMPANHAS, { label: 'Nova Campanha' }),
+          },
+          {
+            path: 'campanhas/:id',
+            element: <DetalhesCampanhaPage />,
+            handle: trilha(CAMPANHAS, { label: 'Detalhes' }),
+          },
+          { path: 'aprovacao', element: <AprovacaoPage />, handle: trilha(APROVACAO) },
+          {
+            path: 'aprovacao/:id',
+            element: <DetalheSolicitacaoPage />,
+            handle: trilha(APROVACAO, { label: 'Solicitação' }),
+          },
+          { path: 'vouchers', element: <VouchersPage />, handle: trilha({ label: 'Vouchers' }) },
+          {
+            path: 'vendas/nova',
+            element: <NovaTransacaoPage />,
+            handle: trilha({ label: 'Nova Venda' }),
+          },
+          {
+            path: 'lojas',
+            element: <LojasPage />,
+            handle: trilha(CADASTROS, { label: 'Lojas' }),
+          },
+          {
+            path: 'canais',
+            element: <CanaisPage />,
+            handle: trilha(CADASTROS, { label: 'Canais' }),
+          },
+          {
+            path: 'tipos-beneficio',
+            element: <TiposBeneficioPage />,
+            handle: trilha(CADASTROS, { label: 'Tipos de Benefício' }),
+          },
+          { path: 'perfil', element: <PerfilPage />, handle: trilha({ label: 'Meu Perfil' }) },
+        ],
+      },
+      {
+        // Portal do Cliente
+        element: <ClienteLayout />,
+        loader: exigirPapel('cliente'),
+        children: [
+          { path: '/meus-vouchers', element: <MeusVouchersPage /> },
+          { path: '/minha-conta', element: <PerfilPage /> },
+        ],
+      },
+      { path: '*', element: <NaoEncontradoPage /> },
     ],
   },
 ])

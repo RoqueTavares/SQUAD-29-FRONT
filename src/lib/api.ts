@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { avisarSessaoExpirada } from '@/lib/sessao'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
@@ -16,6 +17,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
+      avisarSessaoExpirada()
     }
     return Promise.reject(error)
   }
