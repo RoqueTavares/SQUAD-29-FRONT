@@ -5,9 +5,14 @@ import { Modal } from '@/components/common/Modal'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
-import { ESTADOS_BRASIL } from '@/lib/constants'
 import { useAtualizarLoja, useCriarLoja } from '@/hooks/useCadastros'
-import { GRUPOS_LOJAS_MOCK, lojaFormSchema, type Loja, type LojaFormValues } from '../types'
+import {
+  GRUPOS_LOJAS_MOCK,
+  lojaFormSchema,
+  STATUS_LOJA_SUGERIDOS,
+  type Loja,
+  type LojaFormValues,
+} from '../types'
 
 interface LojaFormDialogProps {
   open: boolean
@@ -15,7 +20,7 @@ interface LojaFormDialogProps {
   loja?: Loja | null
 }
 
-const VALORES_VAZIOS: LojaFormValues = { nome: '', grupo_lojas_id: '', cidade: '', uf: '' }
+const VALORES_VAZIOS: LojaFormValues = { nome: '', grupo_lojas_id: '', cnpj: '', status: '' }
 
 export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
   const { showToast } = useToast()
@@ -34,7 +39,12 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
     if (!open) return
     reset(
       loja
-        ? { nome: loja.nome, grupo_lojas_id: loja.grupo_lojas_id, cidade: loja.cidade, uf: loja.uf }
+        ? {
+            nome: loja.nome,
+            grupo_lojas_id: loja.grupo_lojas_id,
+            cnpj: loja.cnpj ?? '',
+            status: loja.status,
+          }
         : VALORES_VAZIOS
     )
   }, [open, loja, reset])
@@ -84,23 +94,23 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <FieldLabel>Cidade</FieldLabel>
-            <input className={inputClass} placeholder="Ex: São Paulo" {...register('cidade')} />
-            <FieldError message={errors.cidade?.message} />
+            <FieldLabel>CNPJ (opcional)</FieldLabel>
+            <input className={inputClass} placeholder="Ex: 12.345.678/0001-01" {...register('cnpj')} />
+            <FieldError message={errors.cnpj?.message} />
           </div>
           <div>
-            <FieldLabel>UF</FieldLabel>
-            <select className={selectClass} {...register('uf')}>
+            <FieldLabel>Status</FieldLabel>
+            <select className={selectClass} {...register('status')}>
               <option value="" disabled>
-                UF
+                Selecione um status
               </option>
-              {ESTADOS_BRASIL.map((uf) => (
-                <option key={uf} value={uf}>
-                  {uf}
+              {STATUS_LOJA_SUGERIDOS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
                 </option>
               ))}
             </select>
-            <FieldError message={errors.uf?.message} />
+            <FieldError message={errors.status?.message} />
           </div>
         </div>
 

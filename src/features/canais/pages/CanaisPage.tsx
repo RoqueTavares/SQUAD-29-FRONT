@@ -9,12 +9,12 @@ import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
 import { useCanais, useRemoverCanal } from '@/hooks/useCadastros'
-import type { Canal } from '../types'
+import { STATUS_CANAL_SUGERIDOS, type Canal } from '../types'
 import { CanalFormDialog } from '../components/CanalFormDialog'
 
 const PAGE_SIZE = 5
 
-type ColunaOrdenavel = 'nome' | 'ativo' | 'criado_em'
+type ColunaOrdenavel = 'nome' | 'status' | 'criado_em'
 
 export default function CanaisPage() {
   const { data: canais = [], isLoading, isError, error } = useCanais()
@@ -34,14 +34,8 @@ export default function CanaisPage() {
 
   const filtrados = canais.filter((canal) => {
     const buscaLower = busca.trim().toLowerCase()
-    const matchBusca =
-      !buscaLower ||
-      canal.nome.toLowerCase().includes(buscaLower) ||
-      canal.descricao.toLowerCase().includes(buscaLower)
-    const matchStatus =
-      !filtroStatus ||
-      (filtroStatus === 'ativo' && canal.ativo) ||
-      (filtroStatus === 'inativo' && !canal.ativo)
+    const matchBusca = !buscaLower || canal.nome.toLowerCase().includes(buscaLower)
+    const matchStatus = !filtroStatus || canal.status === filtroStatus
     const matchPeriodo =
       (!filtroDe || canal.criado_em >= filtroDe) && (!filtroAte || canal.criado_em <= filtroAte)
     return matchBusca && matchStatus && matchPeriodo
@@ -49,7 +43,7 @@ export default function CanaisPage() {
 
   const { sorted, sortKey, direction, toggleSort } = useSortable<Canal, ColunaOrdenavel>(
     filtrados,
-    (canal, key) => (key === 'ativo' ? Number(canal.ativo) : canal[key])
+    (canal, key) => canal[key]
   )
 
   const { page, setPage, totalPages, pageData } = usePagination(sorted, PAGE_SIZE)
@@ -122,7 +116,7 @@ export default function CanaisPage() {
           />
           <input
             type="text"
-            placeholder="Buscar por nome ou descrição"
+            placeholder="Buscar por nome"
             value={busca}
             onChange={(e) => {
               setBusca(e.target.value)
@@ -138,8 +132,11 @@ export default function CanaisPage() {
           className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         >
           <option value="">Todos os status</option>
-          <option value="ativo">Ativo</option>
-          <option value="inativo">Inativo</option>
+          {STATUS_CANAL_SUGERIDOS.map((status) => (
+            <option key={status} value={status}>
+              {status}
+            </option>
+          ))}
         </select>
 
         <div className="flex items-center gap-2">
@@ -194,12 +191,9 @@ export default function CanaisPage() {
                   direction={direction}
                   onSort={toggleSort}
                 />
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Descrição
-                </th>
                 <SortableHeader
                   label="Status"
-                  sortKey="ativo"
+                  sortKey="status"
                   activeKey={sortKey}
                   direction={direction}
                   onSort={toggleSort}
@@ -220,17 +214,18 @@ export default function CanaisPage() {
               {pageData.map((canal) => (
                 <tr key={canal.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
                   <td className="px-6 py-4 text-sm font-semibold text-slate-800">{canal.nome}</td>
-                  <td className="max-w-sm px-4 py-4 text-sm text-slate-600">{canal.descricao}</td>
                   <td className="px-4 py-4">
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                        canal.ativo
+                        canal.status === 'Ativo'
                           ? 'border-green-200 bg-green-50 text-green-700'
                           : 'border-slate-200 bg-slate-100 text-slate-500'
                       }`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${canal.ativo ? 'bg-green-500' : 'bg-slate-400'}`} />
-                      {canal.ativo ? 'Ativo' : 'Inativo'}
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${canal.status === 'Ativo' ? 'bg-green-500' : 'bg-slate-400'}`}
+                      />
+                      {canal.status}
                     </span>
                   </td>
                   <td className="px-4 py-4 text-sm text-slate-600">{formatDate(canal.criado_em)}</td>

@@ -4,13 +4,13 @@ import type { AtualizarLojaDto, CriarLojaDto, Loja } from '../types'
 // repositório SQUAD-29-BACK — só há scaffolding para Campanhas/Vendas). Quando existir,
 // trocar o corpo destas funções por chamadas via `api` (axios), mantendo as assinaturas.
 let lojas: Loja[] = [
-  { id: '1', nome: 'Loja Shopping Jardins', grupo_lojas_id: 'grupo-1', cidade: 'São Paulo', uf: 'SP', ativo: true },
-  { id: '2', nome: 'Loja Centro', grupo_lojas_id: 'grupo-1', cidade: 'Belo Horizonte', uf: 'MG', ativo: true },
-  { id: '3', nome: 'Loja Boulevard Shopping', grupo_lojas_id: 'grupo-2', cidade: 'Recife', uf: 'PE', ativo: true },
-  { id: '4', nome: 'Loja Praia de Belas', grupo_lojas_id: 'grupo-2', cidade: 'Porto Alegre', uf: 'RS', ativo: false },
-  { id: '5', nome: 'Loja Iguatemi', grupo_lojas_id: 'grupo-3', cidade: 'Salvador', uf: 'BA', ativo: true },
-  { id: '6', nome: 'Loja Outlet Premium', grupo_lojas_id: 'grupo-3', cidade: 'Itupeva', uf: 'SP', ativo: true },
-  { id: '7', nome: 'Loja Park Shopping', grupo_lojas_id: 'grupo-2', cidade: 'Brasília', uf: 'DF', ativo: false },
+  { id: '1', nome: 'Loja Shopping Jardins', grupo_lojas_id: 'grupo-1', cnpj: '12.345.678/0001-01', status: 'Ativo' },
+  { id: '2', nome: 'Loja Centro', grupo_lojas_id: 'grupo-1', cnpj: '12.345.678/0002-82', status: 'Ativo' },
+  { id: '3', nome: 'Loja Boulevard Shopping', grupo_lojas_id: 'grupo-2', cnpj: '23.456.789/0001-63', status: 'Ativo' },
+  { id: '4', nome: 'Loja Praia de Belas', grupo_lojas_id: 'grupo-2', cnpj: '23.456.789/0002-44', status: 'Inativo' },
+  { id: '5', nome: 'Loja Iguatemi', grupo_lojas_id: 'grupo-3', cnpj: '34.567.890/0001-25', status: 'Ativo' },
+  { id: '6', nome: 'Loja Outlet Premium', grupo_lojas_id: 'grupo-3', cnpj: '34.567.890/0002-06', status: 'Ativo' },
+  { id: '7', nome: 'Loja Park Shopping', grupo_lojas_id: 'grupo-2', cnpj: null, status: 'Inativo' },
 ]
 
 function aguardar(ms = 400) {
@@ -28,7 +28,13 @@ export async function listarLojas(): Promise<Loja[]> {
 
 export async function criarLoja(dados: CriarLojaDto): Promise<Loja> {
   await aguardar()
-  const nova: Loja = { id: gerarId(), ativo: true, ...dados }
+  const nova: Loja = {
+    id: gerarId(),
+    nome: dados.nome,
+    grupo_lojas_id: dados.grupo_lojas_id,
+    cnpj: dados.cnpj || null,
+    status: dados.status,
+  }
   lojas = [...lojas, nova]
   return nova
 }
@@ -37,7 +43,11 @@ export async function atualizarLoja(id: string, dados: AtualizarLojaDto): Promis
   await aguardar()
   const existente = lojas.find((loja) => loja.id === id)
   if (!existente) throw new Error('Loja não encontrada.')
-  const atualizada: Loja = { ...existente, ...dados }
+  const atualizada: Loja = {
+    ...existente,
+    ...dados,
+    cnpj: dados.cnpj !== undefined ? dados.cnpj || null : existente.cnpj,
+  }
   lojas = lojas.map((loja) => (loja.id === id ? atualizada : loja))
   return atualizada
 }

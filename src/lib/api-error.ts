@@ -2,9 +2,12 @@ import { isAxiosError } from 'axios'
 
 export function getErrorMessage(error: unknown, fallback = 'Ocorreu um erro inesperado.'): string {
   if (isAxiosError(error)) {
-    // Formato de erro padronizado documentado em docs/CONTEXTO_SISTEMA.md (seção 3.2/3.4) do
-    // repositório SQUAD-29-BACK: { "codigo": "...", "mensagem": "...", "campo": "..." }.
-    const data = error.response?.data as { mensagem?: string; message?: string } | undefined
+    // Formato real da API (RSIV.Api.Errors.ErroResponse, no repositório SQUAD-29-BACK):
+    // { "erros": [{ "campo": "...", "codigo": "...", "mensagem": "..." }] }.
+    const data = error.response?.data as
+      | { erros?: Array<{ mensagem?: string }>; mensagem?: string; message?: string }
+      | undefined
+    if (data?.erros?.[0]?.mensagem) return data.erros[0].mensagem
     if (data?.mensagem) return data.mensagem
     if (data?.message) return data.message
     if (error.code === 'ERR_NETWORK') return 'Não foi possível conectar ao servidor.'

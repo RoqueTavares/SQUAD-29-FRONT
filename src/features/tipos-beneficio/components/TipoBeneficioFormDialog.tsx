@@ -7,8 +7,8 @@ import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { useAtualizarTipoBeneficio, useCriarTipoBeneficio } from '@/hooks/useCadastros'
 import {
-  CATEGORIAS_BENEFICIO,
   tipoBeneficioFormSchema,
+  UNIDADES_VALOR_SUGERIDAS,
   type TipoBeneficio,
   type TipoBeneficioFormValues,
 } from '../types'
@@ -19,7 +19,7 @@ interface TipoBeneficioFormDialogProps {
   tipoBeneficio?: TipoBeneficio | null
 }
 
-const VALORES_VAZIOS: TipoBeneficioFormValues = { nome: '', descricao: '', categoria: '' }
+const VALORES_VAZIOS: TipoBeneficioFormValues = { codigo: '', nome: '', descricao: '', unidade_valor: '' }
 
 export function TipoBeneficioFormDialog({
   open,
@@ -46,9 +46,10 @@ export function TipoBeneficioFormDialog({
     reset(
       tipoBeneficio
         ? {
+            codigo: tipoBeneficio.codigo,
             nome: tipoBeneficio.nome,
-            descricao: tipoBeneficio.descricao,
-            categoria: tipoBeneficio.categoria,
+            descricao: tipoBeneficio.descricao ?? '',
+            unidade_valor: tipoBeneficio.unidade_valor ?? '',
           }
         : VALORES_VAZIOS
     )
@@ -73,28 +74,32 @@ export function TipoBeneficioFormDialog({
     <Modal open={open} onClose={onClose} title={emEdicao ? 'Editar tipo de benefício' : 'Novo tipo de benefício'}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div>
+          <FieldLabel>Código</FieldLabel>
+          <input className={inputClass} placeholder="Ex: PERCENTUAL" {...register('codigo')} />
+          <FieldError message={errors.codigo?.message} />
+        </div>
+
+        <div>
           <FieldLabel>Nome</FieldLabel>
           <input className={inputClass} placeholder="Ex: Percentual (%)" {...register('nome')} />
           <FieldError message={errors.nome?.message} />
         </div>
 
         <div>
-          <FieldLabel>Categoria</FieldLabel>
-          <select className={selectClass} {...register('categoria')}>
-            <option value="" disabled>
-              Selecione uma categoria
-            </option>
-            {CATEGORIAS_BENEFICIO.map((categoria) => (
-              <option key={categoria.value} value={categoria.value}>
-                {categoria.label}
+          <FieldLabel>Unidade do valor (opcional)</FieldLabel>
+          <select className={selectClass} {...register('unidade_valor')}>
+            <option value="">Nenhuma</option>
+            {UNIDADES_VALOR_SUGERIDAS.map((unidade) => (
+              <option key={unidade} value={unidade}>
+                {unidade}
               </option>
             ))}
           </select>
-          <FieldError message={errors.categoria?.message} />
+          <FieldError message={errors.unidade_valor?.message} />
         </div>
 
         <div>
-          <FieldLabel>Descrição</FieldLabel>
+          <FieldLabel>Descrição (opcional)</FieldLabel>
           <textarea
             rows={3}
             className={textareaClass}

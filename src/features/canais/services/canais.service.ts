@@ -5,14 +5,14 @@ import type { AtualizarCanalDto, Canal, CriarCanalDto } from '../types'
 // via `api` (axios), mantendo as assinaturas. Seed inicial alinhado aos canais já citados
 // no wizard de campanhas (CampaignDashboard.tsx), só por continuidade visual.
 let canais: Canal[] = [
-  { id: '1', nome: 'E-commerce', descricao: 'Vendas realizadas pelo site ou loja virtual.', ativo: true, criado_em: '2026-01-10' },
-  { id: '2', nome: 'Aplicativo', descricao: 'Vendas realizadas pelo aplicativo mobile.', ativo: true, criado_em: '2026-01-22' },
-  { id: '3', nome: 'Loja física', descricao: 'Vendas realizadas presencialmente nas lojas.', ativo: true, criado_em: '2026-02-05' },
-  { id: '4', nome: 'Televendas', descricao: 'Vendas realizadas por telefone.', ativo: false, criado_em: '2026-03-14' },
-  { id: '5', nome: 'Marketplace', descricao: 'Vendas via marketplaces parceiros.', ativo: true, criado_em: '2026-04-02' },
-  { id: '6', nome: 'WhatsApp', descricao: 'Vendas iniciadas por atendimento via WhatsApp.', ativo: true, criado_em: '2026-05-18' },
-  { id: '7', nome: 'Catálogo impresso', descricao: 'Vendas originadas de catálogos físicos distribuídos em eventos.', ativo: false, criado_em: '2026-06-30' },
-  { id: '8', nome: 'Quiosque', descricao: 'Vendas realizadas em quiosques de shopping.', ativo: true, criado_em: '2026-08-09' },
+  { id: '1', nome: 'E-commerce', status: 'Ativo', criado_em: '2026-01-10' },
+  { id: '2', nome: 'Aplicativo', status: 'Ativo', criado_em: '2026-01-22' },
+  { id: '3', nome: 'Loja física', status: 'Ativo', criado_em: '2026-02-05' },
+  { id: '4', nome: 'Televendas', status: 'Inativo', criado_em: '2026-03-14' },
+  { id: '5', nome: 'Marketplace', status: 'Ativo', criado_em: '2026-04-02' },
+  { id: '6', nome: 'WhatsApp', status: 'Ativo', criado_em: '2026-05-18' },
+  { id: '7', nome: 'Catálogo impresso', status: 'Inativo', criado_em: '2026-06-30' },
+  { id: '8', nome: 'Quiosque', status: 'Ativo', criado_em: '2026-08-09' },
 ]
 
 function aguardar(ms = 400) {
@@ -30,7 +30,7 @@ export async function listarCanais(): Promise<Canal[]> {
 
 export async function criarCanal(dados: CriarCanalDto): Promise<Canal> {
   await aguardar()
-  const novo: Canal = { id: gerarId(), ativo: true, criado_em: new Date().toISOString().slice(0, 10), ...dados }
+  const novo: Canal = { id: gerarId(), criado_em: new Date().toISOString().slice(0, 10), ...dados }
   canais = [...canais, novo]
   return novo
 }

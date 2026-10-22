@@ -2,15 +2,18 @@ import { useState } from 'react'
 import { User, Camera, Save, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { ESTADOS_BRASIL } from '@/lib/constants'
+import { useAuthContext } from '@/context/AuthContext'
 
 export default function PerfilPage() {
   const navigate = useNavigate()
+  const { usuario } = useAuthContext()
+  const [primeiroNome, ...restoNome] = (usuario?.nome ?? '').split(' ')
   const [formData, setFormData] = useState({
-    nome: 'Bruna',
-    sobrenome: 'Costa',
-    genero: 'Feminino',
+    nome: primeiroNome,
+    sobrenome: restoNome.join(' '),
+    genero: 'Prefiro não dizer',
     estado: 'SP',
-    email: 'bruna.costa@empresa.com',
+    email: usuario?.email ?? '',
     contato: '(11) 98765-4321',
     foto: null as File | null
   })

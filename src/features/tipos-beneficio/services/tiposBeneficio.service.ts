@@ -1,18 +1,16 @@
 import type { AtualizarTipoBeneficioDto, CriarTipoBeneficioDto, TipoBeneficio } from '../types'
 
-// MOCK: backend ainda não expõe nenhum endpoint de Tipo_Beneficio (ver
-// docs/CONTEXTO_SISTEMA.md do repositório SQUAD-29-BACK). Quando existir, trocar o corpo
-// destas funções por chamadas via `api` (axios), mantendo as assinaturas. Seed inicial
-// alinhado aos tipos já usados como literais no wizard de campanhas
-// (CampaignDashboard.tsx — Step3), só por continuidade visual.
+// MOCK: a API real (TiposBeneficioController, SQUAD-29-BACK) já existe, mas a troca para
+// chamadas via `api` (axios) depende de alinhamento do squad sobre CORS e papéis de acesso.
+// Quando a integração acontecer, trocar o corpo destas funções, mantendo as assinaturas.
 let tiposBeneficio: TipoBeneficio[] = [
-  { id: '1', nome: 'Percentual (%)', descricao: 'Desconto em porcentagem sobre o valor total.', categoria: 'desconto', ativo: true, criado_em: '2026-01-12' },
-  { id: '2', nome: 'Valor fixo (R$)', descricao: 'Desconto de um valor fixo em reais.', categoria: 'desconto', ativo: true, criado_em: '2026-02-03' },
-  { id: '3', nome: 'Frete grátis', descricao: 'Isenção total do valor de frete.', categoria: 'desconto', ativo: true, criado_em: '2026-03-01' },
-  { id: '4', nome: 'Cashback', descricao: 'Devolução de parte do valor em créditos para compras futuras.', categoria: 'cashback', ativo: true, criado_em: '2026-04-15' },
-  { id: '5', nome: 'Brinde na compra', descricao: 'Produto adicional oferecido junto com a compra.', categoria: 'brinde', ativo: true, criado_em: '2026-05-20' },
-  { id: '6', nome: 'Cupom de aniversário', descricao: 'Desconto especial concedido no mês de aniversário do cliente.', categoria: 'desconto', ativo: false, criado_em: '2026-06-10' },
-  { id: '7', nome: 'Programa de pontos', descricao: 'Acúmulo de pontos conversíveis em cashback futuro.', categoria: 'cashback', ativo: false, criado_em: '2026-07-22' },
+  { id: '1', codigo: 'PERCENTUAL', nome: 'Percentual (%)', descricao: 'Desconto em porcentagem sobre o valor total.', unidade_valor: 'Percentual', ativo: true, criado_em: '2026-01-12' },
+  { id: '2', codigo: 'VALOR_FIXO', nome: 'Valor fixo (R$)', descricao: 'Desconto de um valor fixo em reais.', unidade_valor: 'Valor fixo', ativo: true, criado_em: '2026-02-03' },
+  { id: '3', codigo: 'FRETE_GRATIS', nome: 'Frete grátis', descricao: 'Isenção total do valor de frete.', unidade_valor: null, ativo: true, criado_em: '2026-03-01' },
+  { id: '4', codigo: 'CASHBACK', nome: 'Cashback', descricao: 'Devolução de parte do valor em créditos para compras futuras.', unidade_valor: 'Percentual', ativo: true, criado_em: '2026-04-15' },
+  { id: '5', codigo: 'BRINDE', nome: 'Brinde na compra', descricao: 'Produto adicional oferecido junto com a compra.', unidade_valor: null, ativo: true, criado_em: '2026-05-20' },
+  { id: '6', codigo: 'CUPOM_ANIVERSARIO', nome: 'Cupom de aniversário', descricao: 'Desconto especial concedido no mês de aniversário do cliente.', unidade_valor: 'Percentual', ativo: false, criado_em: '2026-06-10' },
+  { id: '7', codigo: 'PONTOS', nome: 'Programa de pontos', descricao: 'Acúmulo de pontos conversíveis em cashback futuro.', unidade_valor: 'Pontos', ativo: false, criado_em: '2026-07-22' },
 ]
 
 function aguardar(ms = 400) {
@@ -32,9 +30,12 @@ export async function criarTipoBeneficio(dados: CriarTipoBeneficioDto): Promise<
   await aguardar()
   const novo: TipoBeneficio = {
     id: gerarId(),
-    ativo: true,
+    codigo: dados.codigo,
+    nome: dados.nome,
+    descricao: dados.descricao || null,
+    unidade_valor: dados.unidade_valor || null,
+    ativo: dados.ativo ?? true,
     criado_em: new Date().toISOString().slice(0, 10),
-    ...dados,
   }
   tiposBeneficio = [...tiposBeneficio, novo]
   return novo
@@ -47,7 +48,12 @@ export async function atualizarTipoBeneficio(
   await aguardar()
   const existente = tiposBeneficio.find((tipo) => tipo.id === id)
   if (!existente) throw new Error('Tipo de benefício não encontrado.')
-  const atualizado: TipoBeneficio = { ...existente, ...dados }
+  const atualizado: TipoBeneficio = {
+    ...existente,
+    ...dados,
+    descricao: dados.descricao !== undefined ? dados.descricao || null : existente.descricao,
+    unidade_valor: dados.unidade_valor !== undefined ? dados.unidade_valor || null : existente.unidade_valor,
+  }
   tiposBeneficio = tiposBeneficio.map((tipo) => (tipo.id === id ? atualizado : tipo))
   return atualizado
 }

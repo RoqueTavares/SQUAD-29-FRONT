@@ -42,10 +42,11 @@ export const MENU_INTERNO: SecaoMenu[] = [
         contador: 'campanhas',
       },
       {
+        // Exclusivo do Gestor (ver US002 em docs/CONTEXTO_SISTEMA.md do SQUAD-29-BACK).
         to: '/aprovacao',
         label: 'Fila de Aprovação',
         icon: Users,
-        papeis: ['admin', 'gestor'],
+        papeis: ['gestor'],
         contador: 'solicitacoes',
       },
     ],

@@ -2,11 +2,11 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Modal } from '@/components/common/Modal'
-import { FieldError, FieldLabel, inputClass, textareaClass } from '@/components/common/form'
+import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { useAtualizarCanal, useCriarCanal } from '@/hooks/useCadastros'
-import { canalFormSchema, type Canal, type CanalFormValues } from '../types'
+import { canalFormSchema, STATUS_CANAL_SUGERIDOS, type Canal, type CanalFormValues } from '../types'
 
 interface CanalFormDialogProps {
   open: boolean
@@ -14,7 +14,7 @@ interface CanalFormDialogProps {
   canal?: Canal | null
 }
 
-const VALORES_VAZIOS: CanalFormValues = { nome: '', descricao: '' }
+const VALORES_VAZIOS: CanalFormValues = { nome: '', status: '' }
 
 export function CanalFormDialog({ open, onClose, canal }: CanalFormDialogProps) {
   const { showToast } = useToast()
@@ -31,7 +31,7 @@ export function CanalFormDialog({ open, onClose, canal }: CanalFormDialogProps) 
 
   useEffect(() => {
     if (!open) return
-    reset(canal ? { nome: canal.nome, descricao: canal.descricao } : VALORES_VAZIOS)
+    reset(canal ? { nome: canal.nome, status: canal.status } : VALORES_VAZIOS)
   }, [open, canal, reset])
 
   const onSubmit = async (dados: CanalFormValues) => {
@@ -59,14 +59,18 @@ export function CanalFormDialog({ open, onClose, canal }: CanalFormDialogProps) 
         </div>
 
         <div>
-          <FieldLabel>Descrição</FieldLabel>
-          <textarea
-            rows={3}
-            className={textareaClass}
-            placeholder="Descreva este canal de venda…"
-            {...register('descricao')}
-          />
-          <FieldError message={errors.descricao?.message} />
+          <FieldLabel>Status</FieldLabel>
+          <select className={selectClass} {...register('status')}>
+            <option value="" disabled>
+              Selecione um status
+            </option>
+            {STATUS_CANAL_SUGERIDOS.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+          <FieldError message={errors.status?.message} />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">

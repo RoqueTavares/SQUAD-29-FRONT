@@ -151,8 +151,9 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-5 text-center text-xs text-slate-400">
-            Ambiente de demonstração — use bruna.costa@empresa.com com qualquer senha (mín. 6
-            caracteres).
+            Ambiente de demonstração — qualquer senha com 6+ caracteres.
+            <br />
+            Administrador: bruna.costa@empresa.com · Gestor: rafael.almeida@empresa.com
           </p>
         </div>
       </div>

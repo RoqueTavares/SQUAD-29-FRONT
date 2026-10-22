@@ -61,10 +61,18 @@ export const router = createBrowserRouter([
             element: <DetalhesCampanhaPage />,
             handle: trilha(CAMPANHAS, { label: 'Detalhes' }),
           },
-          { path: 'aprovacao', element: <AprovacaoPage />, handle: trilha(APROVACAO) },
+          {
+            // Aprovar/rejeitar campanha é exclusivo do Gestor (docs/CONTEXTO_SISTEMA.md do
+            // SQUAD-29-BACK, US002: "Apenas gestores podem aprovar ou rejeitar solicitações").
+            path: 'aprovacao',
+            element: <AprovacaoPage />,
+            loader: exigirPapel('gestor'),
+            handle: trilha(APROVACAO),
+          },
           {
             path: 'aprovacao/:id',
             element: <DetalheSolicitacaoPage />,
+            loader: exigirPapel('gestor'),
             handle: trilha(APROVACAO, { label: 'Solicitação' }),
           },
           { path: 'vouchers', element: <VouchersPage />, handle: trilha({ label: 'Vouchers' }) },
