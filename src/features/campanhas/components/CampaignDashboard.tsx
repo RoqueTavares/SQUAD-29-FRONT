@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useAppContext } from '@/context/AppContext'
 
 type StepId = 1 | 2 | 3 | 4 | 5
@@ -1032,17 +1032,53 @@ function TagPill({ children, color = 'slate' }: { children: React.ReactNode; col
 }
 
 export function ManagerReviewPage() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const { solicitacoes, campanhas, atualizarCampanha, atualizarSolicitacao } = useAppContext()
   const [decisao, setDecisao] = useState<DecisaoStatus>('idle')
   const [justificativa, setJustificativa] = useState('')
   const [justError, setJustError] = useState(false)
+
+  const solicitacao = solicitacoes.find(s => s.id === id)
+  const campanha = campanhas.find(c => c.nome === solicitacao?.nome)
 
   const handleRejeitar = () => setDecisao('rejecting')
   const handleCancelarRejeicao = () => { setDecisao('idle'); setJustificativa(''); setJustError(false) }
   const handleConfirmarRejeicao = () => {
     if (!justificativa.trim()) { setJustError(true); return }
+    if (campanha) {
+      atualizarCampanha(campanha.id, { status: 'rascunho' })
+    }
+    if (solicitacao) {
+      atualizarSolicitacao(solicitacao.id, { nome: '[REJEITADA] ' + solicitacao.nome })
+    }
     setDecisao('rejected')
   }
-  const handleAprovar = () => setDecisao('approved')
+  const handleAprovar = () => {
+    if (campanha) {
+      atualizarCampanha(campanha.id, { status: 'ativa' })
+    }
+    if (solicitacao) {
+      atualizarSolicitacao(solicitacao.id, { nome: '[APROVADA] ' + solicitacao.nome })
+    }
+    setDecisao('approved')
+  }
+
+  if (!solicitacao || !campanha) {
+    return (
+      <div className="flex-1 flex items-center justify-center px-8">
+        <div className="text-center">
+          <p className="text-lg font-medium text-slate-800">Solicitação não encontrada</p>
+          <button
+            onClick={() => navigate('/aprovacao')}
+            className="mt-4 text-blue-600 hover:text-blue-700"
+          >
+            Voltar para fila de aprovação
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   if (decisao === 'approved') {
     return (
@@ -1052,10 +1088,10 @@ export function ManagerReviewPage() {
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
           </div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">Solicitação aprovada</h2>
-          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"Retenção de Clientes de Alto Valor"</strong> foi aprovada.</p>
-          <p className="text-sm text-slate-500 mb-6">O status foi atualizado para <span className="font-semibold text-green-600">Aprovada</span>. O administrador responsável será notificado.</p>
+          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{campanha.nome}"</strong> foi aprovada.</p>
+          <p className="text-sm text-slate-500 mb-6">O status foi atualizado para <span className="font-semibold text-green-600">Ativa</span>. O administrador responsável será notificado.</p>
           <button
-            onClick={() => setDecisao('idle')}
+            onClick={() => navigate('/aprovacao')}
             className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
           >
             Voltar à fila de aprovação
@@ -1073,10 +1109,10 @@ export function ManagerReviewPage() {
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">Solicitação rejeitada</h2>
-          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"Retenção de Clientes de Alto Valor"</strong> foi rejeitada.</p>
+          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{campanha.nome}"</strong> foi rejeitada.</p>
           <p className="text-sm text-slate-500 mb-6">O administrador responsável será notificado com a justificativa informada.</p>
           <button
-            onClick={() => setDecisao('idle')}
+            onClick={() => navigate('/aprovacao')}
             className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
           >
             Voltar à fila de aprovação
@@ -1121,19 +1157,15 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Nome da campanha" value="Retenção de Clientes de Alto Valor" highlight />
-          <InfoRow
-            label="Descrição"
-            value="Campanha de retenção voltada a clientes de alto valor com histórico de compras recorrentes, oferecendo desconto progressivo como incentivo à fidelidade."
-          />
-          <InfoRow label="Data de início" value="01/10/2026" />
-          <InfoRow label="Data de término" value="31/12/2026" />
+          <InfoRow label="Nome da campanha" value={campanha.nome} highlight />
+          <InfoRow label="Data de início" value={campanha.inicio} />
+          <InfoRow label="Data de término" value={campanha.fim} />
           <InfoRow
             label="Administrador responsável"
             value={
               <span className="flex items-center gap-2">
                 <span className="w-6 h-6 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">BC</span>
-                Bruna Costa
+                {solicitacao.solicitante}
               </span>
             }
           />
@@ -1148,9 +1180,8 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Tipo de benefício" value={<TagPill color="blue">Percentual</TagPill>} />
-          <InfoRow label="Valor do benefício" value="20% de desconto" />
-          <InfoRow label="Limite de vouchers" value="5.000 vouchers" />
+          <InfoRow label="Benefício" value={campanha.beneficio} />
+          <InfoRow label="Limite de vouchers" value={`${campanha.vouchersTotal.toLocaleString()} vouchers`} />
         </InfoCard>
 
         {/* 3. Mecânica e regras */}
@@ -1162,25 +1193,8 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Tipo de mecânica" value="Valor mínimo de compra" />
-          <InfoRow label="Valor mínimo da compra" value="R$ 100,00" />
-          <InfoRow label="Segmento de cliente" value={<TagPill color="blue">Clientes Premium</TagPill>} />
-          <InfoRow
-            label="Condições configuradas"
-            value={
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2 text-sm text-slate-700">
-                  <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0 text-xs font-semibold">1</span>
-                  Compra igual ou superior a R$ 100,00
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-700">
-                  <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0 text-xs font-semibold">2</span>
-                  Cliente pertence ao segmento Premium
-                </div>
-                <p className="text-xs text-slate-400 mt-1">Combinação: todas as condições devem ser atendidas</p>
-              </div>
-            }
-          />
+          <InfoRow label="Status atual" value={<TagPill color="blue">{campanha.status}</TagPill>} />
+          <InfoRow label="Vouchers utilizados" value={`${campanha.vouchersUsados.toLocaleString()} / ${campanha.vouchersTotal.toLocaleString()}`} />
         </InfoCard>
 
         {/* 4. Restrições de uso */}
@@ -1192,14 +1206,11 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Compra mínima" value="R$ 100,00" />
-          <InfoRow label="Limite por cliente" value="1 utilização" />
-          <InfoRow label="Canal permitido" value={<TagPill color="slate">Online</TagPill>} />
           <InfoRow
             label="Período de utilização"
             value={
               <span className="text-slate-800">
-                01/10/2026 <span className="text-slate-400 font-normal mx-1">→</span> 31/12/2026
+                {campanha.inicio} <span className="text-slate-400 font-normal mx-1">→</span> {campanha.fim}
               </span>
             }
           />
@@ -1391,14 +1402,14 @@ export function NovaCampanhaDashboardPage() {
       </div>
 
       <div className="flex-1 px-6 pb-36 md:px-8">
-        <div className="max-w-3xl rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
           {currentStep === 1 && <Step1 form={form} setForm={setForm} />}
           {currentStep === 2 && <Step2 form={form} setForm={setForm} />}
           {currentStep === 3 && <Step3 form={form} setForm={setForm} />}
           {currentStep === 4 && <Step4 form={form} setForm={setForm} />}
           {currentStep === 5 && <Step5 form={form} />}
         </div>
-        {currentStep === 5 && <div className="mt-4 flex max-w-3xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><IconInfo /><p>Após o envio, a campanha ficará aguardando análise. A decisão ainda não será persistida em um servidor.</p></div>}
+        {currentStep === 5 && <div className="mx-auto mt-4 flex max-w-3xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><IconInfo /><p>Após o envio, a campanha ficará aguardando análise. A decisão ainda não será persistida em um servidor.</p></div>}
       </div>
 
       <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-6 py-4 backdrop-blur md:left-56 md:px-8">
