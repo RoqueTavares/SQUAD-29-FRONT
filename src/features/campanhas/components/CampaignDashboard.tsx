@@ -5,13 +5,18 @@ import { useAuthContext } from '@/context/AuthContext'
 import { iniciais } from '@/components/layout/navegacao'
 import { Modal } from '@/components/common/Modal'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { formatDateOnly as formatarDataIso } from '@/lib/utils'
 import { mensagemErroDecisao, statusHttp } from '@/features/aprovacao/erros'
+import { DecisaoInfo } from '@/features/aprovacao/components/DecisaoInfo'
 import {
   useAprovarSolicitacao,
   useRejeitarSolicitacao,
   useSolicitacao,
+  useSolicitacoes,
 } from '@/features/aprovacao/hooks/useSolicitacoes'
 import { verificarPendencias } from '@/features/aprovacao/pendencias'
+import { StatusSolicitacaoBadge } from '@/features/aprovacao/status'
+import type { SolicitacaoListaItem } from '@/features/aprovacao/types'
 
 type StepId = 1 | 2 | 3 | 4 | 5
 
@@ -757,9 +762,23 @@ function StatusBadge({ status }: { status: CampanhaStatus }) {
 
 const PAGE_SIZE = 5
 
+// F13: campanha "rascunho" só acontece quando o Gestor rejeita a solicitação (ver
+// `atualizarStatusCampanha` em ManagerReviewPage) — por isso dá para buscar a justificativa,
+// o gestor e a data da decisão pela solicitação com o mesmo `campanha_id`.
+function useSolicitacaoPorCampanha() {
+  const { data: solicitacoes = [] } = useSolicitacoes()
+  const porCampanha = new Map<string, SolicitacaoListaItem>()
+  for (const s of solicitacoes) {
+    const atual = porCampanha.get(s.campanha_id)
+    if (!atual || s.data_solicitacao > atual.data_solicitacao) porCampanha.set(s.campanha_id, s)
+  }
+  return porCampanha
+}
+
 export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () => void }) {
   const { campanhas } = useAppContext()
   const navigate = useNavigate()
+  const solicitacaoPorCampanha = useSolicitacaoPorCampanha()
   const [busca, setBusca] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('')
   const [filtroBeneficio, setFiltroBeneficio] = useState('')
@@ -918,6 +937,7 @@ export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () 
               <tbody>
                 {pageData.map((c, idx) => {
                   const pct = c.vouchersTotal > 0 ? Math.round((c.vouchersUsados / c.vouchersTotal) * 100) : 0
+                  const solicitacao = solicitacaoPorCampanha.get(String(c.id))
                   return (
                     <tr key={c.id} className={`border-b border-slate-50 hover:bg-blue-50/30 transition-colors ${idx === pageData.length - 1 ? 'border-0' : ''}`}>
                       <td className="px-6 py-4">
@@ -947,6 +967,18 @@ export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () 
                       </td>
                       <td className="px-4 py-4">
                         <StatusBadge status={c.status} />
+                        {/* F13: status "rascunho" sozinho não explica que foi uma rejeição — mostra quem decidiu, quando e por quê. */}
+                        {solicitacao?.status === 'Rejeitada' && solicitacao.analise && (
+                          <div className="mt-1.5 max-w-[240px]">
+                            <StatusSolicitacaoBadge status="Rejeitada" />
+                            <p className="mt-1 text-xs text-slate-500">
+                              Por {solicitacao.analise.gestor_nome} em {formatarDataIso(solicitacao.analise.data_decisao)}
+                              {solicitacao.analise.justificativa && (
+                                <span className="block italic">"{solicitacao.analise.justificativa}"</span>
+                              )}
+                            </p>
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-right">
                         <button
@@ -1029,11 +1061,6 @@ function InfoRow({ label, value, highlight, missing }: { label: string; value: R
   )
 }
 
-// "2026-10-14" ou "2026-10-14T14:30:00Z" (ISO 8601) → "14/10/2026", sem deslocar o dia pelo fuso.
-function formatarDataIso(iso: string) {
-  const [ano, mes, dia] = iso.slice(0, 10).split('-')
-  return `${dia}/${mes}/${ano}`
-}
 
 function InfoCard({ title, children, icon }: { title: string; children: React.ReactNode; icon: React.ReactNode }) {
   return (
@@ -1410,20 +1437,7 @@ export function ManagerReviewPage() {
                     ? 'Solicitação aprovada. A campanha foi publicada automaticamente.'
                     : 'Solicitação rejeitada. A campanha não foi publicada.'}
                 </p>
-                {analise && (
-                  <div>
-                    <InfoRow label="Analisada por" value={analise.gestor_nome} />
-                    <InfoRow label="Data da decisão" value={formatarDataIso(analise.data_decisao)} />
-                  </div>
-                )}
-                {solicitacao.status === 'Rejeitada' && (
-                  <div className="rounded-xl bg-red-50 border border-red-100 px-4 py-3">
-                    <p className="text-xs font-semibold text-red-700 mb-1">Justificativa da rejeição</p>
-                    <p className="text-sm text-red-800 whitespace-pre-line">
-                      {analise?.justificativa || 'Nenhuma justificativa registrada.'}
-                    </p>
-                  </div>
-                )}
+                <DecisaoInfo status={solicitacao.status} analise={analise} />
                 <button
                   onClick={() => navigate('/aprovacao')}
                   className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"

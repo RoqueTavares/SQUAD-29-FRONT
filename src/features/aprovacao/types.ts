@@ -26,6 +26,16 @@ export interface SolicitacaoListaItem {
   periodo_fim: string
   data_solicitacao: string
   status: StatusSolicitacao
+  /**
+   * Preenchido depois que o Gestor decide (`null` enquanto "Aguardando análise"). Já vem na
+   * listagem para a tela do Administrador (F13) mostrar o resultado sem precisar de outra
+   * requisição por solicitação.
+   */
+  analise: {
+    gestor_nome: string
+    data_decisao: string
+    justificativa: string | null
+  } | null
 }
 
 /**
@@ -56,10 +66,4 @@ export interface SolicitacaoDetalhe extends SolicitacaoListaItem {
     uso_inicio: string | null
     uso_fim: string | null
   }
-  /** Preenchido depois que o Gestor decide. */
-  analise: {
-    gestor_nome: string
-    data_decisao: string
-    justificativa: string | null
-  } | null
 }

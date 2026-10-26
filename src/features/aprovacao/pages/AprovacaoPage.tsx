@@ -5,33 +5,19 @@ import { usePagination } from '@/hooks/usePagination'
 import { FilterBar } from '@/components/common/FilterBar'
 import { iniciais } from '@/components/layout/navegacao'
 import { getErrorMessage } from '@/lib/api-error'
-import { cn } from '@/lib/utils'
+import { cn, formatDateOnly } from '@/lib/utils'
 import { useSolicitacoes } from '../hooks/useSolicitacoes'
+import { ESTILO_STATUS_SOLICITACAO as ESTILO_STATUS } from '../status'
 import { STATUS_SOLICITACAO, type StatusSolicitacao } from '../types'
 
 const PAGE_SIZE = 5
 // A fila abre mostrando só o que ainda precisa de decisão do Gestor.
 const STATUS_PADRAO: StatusSolicitacao = 'Aguardando análise'
 
-const ESTILO_STATUS: Record<StatusSolicitacao, { badge: string; ponto: string }> = {
-  'Aguardando análise': { badge: 'border-blue-200 bg-blue-50 text-blue-700', ponto: 'bg-blue-500' },
-  Aprovada: { badge: 'border-green-200 bg-green-50 text-green-700', ponto: 'bg-green-500' },
-  Rejeitada: { badge: 'border-red-200 bg-red-50 text-red-700', ponto: 'bg-red-500' },
-}
-
 const ESTILO_CONTADOR: Record<StatusSolicitacao, string> = {
   'Aguardando análise': 'bg-blue-100 text-blue-700',
   Aprovada: 'bg-green-100 text-green-700',
   Rejeitada: 'bg-red-100 text-red-700',
-}
-
-/**
- * "2026-10-14" ou "2026-10-14T14:30:00Z" (ISO 8601, formato da API) → "14/10/2026".
- * Não passa por Date, para não deslocar o dia pelo fuso.
- */
-function formatarData(iso: string) {
-  const [ano, mes, dia] = iso.slice(0, 10).split('-')
-  return `${dia}/${mes}/${ano}`
 }
 
 /** Ids do mock são numéricos ("4" → "#0004"); os da API serão UUID, então mostra só o início. */
@@ -233,11 +219,11 @@ export default function AprovacaoPage() {
                           </div>
                         </td>
                         <td className="px-4 py-4">
-                          <p className="text-sm text-slate-700">{formatarData(s.periodo_inicio)}</p>
-                          <p className="text-xs text-slate-400">{formatarData(s.periodo_fim)}</p>
+                          <p className="text-sm text-slate-700">{formatDateOnly(s.periodo_inicio)}</p>
+                          <p className="text-xs text-slate-400">{formatDateOnly(s.periodo_fim)}</p>
                         </td>
                         <td className="px-4 py-4 text-sm text-slate-700">
-                          {formatarData(s.data_solicitacao)}
+                          {formatDateOnly(s.data_solicitacao)}
                         </td>
                         <td className="px-4 py-4">
                           <span

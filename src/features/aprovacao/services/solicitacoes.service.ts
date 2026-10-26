@@ -232,6 +232,7 @@ function paraItemDeLista(s: SolicitacaoDetalhe): SolicitacaoListaItem {
     periodo_fim: s.periodo_fim,
     data_solicitacao: s.data_solicitacao,
     status: s.status,
+    analise: s.analise,
   }
 }
 

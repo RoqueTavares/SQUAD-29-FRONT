@@ -1,6 +1,9 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Calendar, Ticket, TrendingUp, Users } from 'lucide-react'
 import { useAppContext } from '@/context/AppContext'
+import { DecisaoInfo } from '@/features/aprovacao/components/DecisaoInfo'
+import { useSolicitacoes } from '@/features/aprovacao/hooks/useSolicitacoes'
+import { StatusSolicitacaoBadge } from '@/features/aprovacao/status'
 
 type CampanhaStatus = 'ativa' | 'agendada' | 'encerrada' | 'aguardando' | 'rascunho'
 
@@ -26,8 +29,15 @@ export default function CampanhaDetalhes() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
   const { campanhas } = useAppContext()
+  const { data: solicitacoes = [] } = useSolicitacoes()
 
   const campanha = campanhas.find(c => c.id === parseInt(id || '0'))
+  // F13: solicitação de aprovação ligada a esta campanha (mesmo critério da lista de campanhas).
+  const solicitacao = campanha
+    ? solicitacoes
+        .filter(s => s.campanha_id === String(campanha.id))
+        .sort((a, b) => b.data_solicitacao.localeCompare(a.data_solicitacao))[0]
+    : undefined
 
   if (!campanha) {
     return (
@@ -154,10 +164,30 @@ export default function CampanhaDetalhes() {
               {campanha.status === 'ativa' && 'Campanha está ativa e aceitando novos vouchers.'}
               {campanha.status === 'agendada' && 'Campanha agendada para iniciar na data definida.'}
               {campanha.status === 'encerrada' && 'Campanha encerrada e não aceita mais vouchers.'}
-              {campanha.status === 'aguardando' && 'Campanha aguardando aprovação do administrador.'}
-              {campanha.status === 'rascunho' && 'Campanha em rascunho, ainda não enviada para aprovação.'}
+              {campanha.status === 'aguardando' && 'Campanha aguardando aprovação do gestor.'}
+              {campanha.status === 'rascunho' &&
+                (solicitacao?.status === 'Rejeitada'
+                  ? 'A solicitação de aprovação desta campanha foi rejeitada; veja o motivo ao lado.'
+                  : 'Campanha em rascunho, ainda não enviada para aprovação.')}
             </p>
           </div>
+
+          {/* F13: resultado da decisão do Gestor sobre a solicitação desta campanha. */}
+          {solicitacao && (
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+              <h2 className="text-lg font-semibold text-slate-800 mb-4">Solicitação de aprovação</h2>
+              <div className="flex items-center gap-3 mb-1">
+                <StatusSolicitacaoBadge status={solicitacao.status} />
+              </div>
+              {solicitacao.status === 'Aguardando análise' ? (
+                <p className="mt-3 text-sm text-slate-500">Aguardando decisão do gestor.</p>
+              ) : (
+                <div className="mt-4">
+                  <DecisaoInfo status={solicitacao.status} analise={solicitacao.analise} />
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Métricas rápidas */}
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
