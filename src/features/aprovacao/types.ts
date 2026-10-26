@@ -27,3 +27,39 @@ export interface SolicitacaoListaItem {
   data_solicitacao: string
   status: StatusSolicitacao
 }
+
+/**
+ * Tudo que o Gestor precisa para analisar a solicitação (US002). Campos `null` ou listas vazias
+ * significam "não configurado" e geram aviso na tela de detalhe.
+ */
+export interface SolicitacaoDetalhe extends SolicitacaoListaItem {
+  descricao: string | null
+  beneficio: {
+    tipo: 'Percentual' | 'Valor fixo' | 'Frete grátis' | null
+    /** Texto já formatado, ex.: "20% de desconto". Não se aplica a frete grátis. */
+    valor: string | null
+  }
+  /** Quantidade máxima de vouchers da campanha. */
+  limite_vouchers: number | null
+  mecanica: {
+    tipo: string | null
+    combinacao: 'todas' | 'qualquer'
+    condicoes: string[]
+    segmento_cliente: string | null
+  }
+  restricoes: {
+    /** null = sem valor mínimo. */
+    compra_minima: number | null
+    /** null = sem limite. */
+    limite_por_cliente: number | null
+    canais: string[]
+    uso_inicio: string | null
+    uso_fim: string | null
+  }
+  /** Preenchido depois que o Gestor decide. */
+  analise: {
+    gestor_nome: string
+    data_decisao: string
+    justificativa: string | null
+  } | null
+}

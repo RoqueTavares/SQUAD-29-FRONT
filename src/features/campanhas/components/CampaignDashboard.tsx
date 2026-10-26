@@ -1,6 +1,17 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAppContext } from '@/context/AppContext'
+import { useAuthContext } from '@/context/AuthContext'
+import { iniciais } from '@/components/layout/navegacao'
+import { Modal } from '@/components/common/Modal'
+import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { mensagemErroDecisao, statusHttp } from '@/features/aprovacao/erros'
+import {
+  useAprovarSolicitacao,
+  useRejeitarSolicitacao,
+  useSolicitacao,
+} from '@/features/aprovacao/hooks/useSolicitacoes'
+import { verificarPendencias } from '@/features/aprovacao/pendencias'
 
 type StepId = 1 | 2 | 3 | 4 | 5
 
@@ -997,15 +1008,31 @@ export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () 
 
 // ─── Manager Review Page ──────────────────────────────────────────────────────
 
-type DecisaoStatus = 'idle' | 'rejecting' | 'approved' | 'rejected'
+type DecisaoStatus = 'idle' | 'confirming' | 'rejecting' | 'approved' | 'rejected'
 
-function InfoRow({ label, value, highlight }: { label: string; value: React.ReactNode; highlight?: boolean }) {
+const LIMITE_JUSTIFICATIVA = 500
+// "Motivos rápidos" do modal de rejeição do Figma.
+const MOTIVOS_RAPIDOS = ['Regras inconsistentes', 'Benefício fora da política', 'Configuração incompleta']
+
+// Valor ausente (null, '' ou `missing`) aparece como "Não informado", como na tela de Revisão do Figma.
+function InfoRow({ label, value, highlight, missing }: { label: string; value: React.ReactNode; highlight?: boolean; missing?: boolean }) {
+  const vazio = missing || value === null || value === undefined || value === ''
   return (
     <div className="flex items-start gap-4 py-3.5 border-b border-slate-100 last:border-0">
       <p className="text-sm text-slate-500 w-48 flex-shrink-0">{label}</p>
-      <p className={`text-sm font-medium ${highlight ? 'text-blue-600' : 'text-slate-800'}`}>{value}</p>
+      {vazio ? (
+        <p className="text-sm italic text-amber-600">Não informado</p>
+      ) : (
+        <div className={`text-sm font-medium ${highlight ? 'text-blue-600' : 'text-slate-800'}`}>{value}</div>
+      )}
     </div>
   )
+}
+
+// "2026-10-14" ou "2026-10-14T14:30:00Z" (ISO 8601) → "14/10/2026", sem deslocar o dia pelo fuso.
+function formatarDataIso(iso: string) {
+  const [ano, mes, dia] = iso.slice(0, 10).split('-')
+  return `${dia}/${mes}/${ano}`
 }
 
 function InfoCard({ title, children, icon }: { title: string; children: React.ReactNode; icon: React.ReactNode }) {
@@ -1032,39 +1059,70 @@ function TagPill({ children, color = 'slate' }: { children: React.ReactNode; col
 }
 
 export function ManagerReviewPage() {
-  const { id } = useParams<{ id: string }>()
+  const { id = '' } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { solicitacoes, campanhas, atualizarCampanha, atualizarSolicitacao } = useAppContext()
+  const { usuario } = useAuthContext()
+  const { atualizarCampanha } = useAppContext()
+  // Dados completos da solicitação (descrição, regras, restrições e limites) vêm do service da
+  // Fila de Aprovação; a decisão também é gravada lá, para a fila refletir o novo status.
+  const { data: solicitacao, isLoading } = useSolicitacao(id)
+  const aprovar = useAprovarSolicitacao()
+  const rejeitar = useRejeitarSolicitacao()
   const [decisao, setDecisao] = useState<DecisaoStatus>('idle')
   const [justificativa, setJustificativa] = useState('')
   const [justError, setJustError] = useState(false)
+  const [erroDecisao, setErroDecisao] = useState<string | null>(null)
 
-  const solicitacao = solicitacoes.find(s => s.id === id)
-  const campanha = campanhas.find(c => c.nome === solicitacao?.nome)
+  const gestorNome = usuario?.nome ?? 'Gestor'
+  const enviando = aprovar.isPending || rejeitar.isPending
 
-  const handleRejeitar = () => setDecisao('rejecting')
-  const handleCancelarRejeicao = () => { setDecisao('idle'); setJustificativa(''); setJustError(false) }
-  const handleConfirmarRejeicao = () => {
+  // Aprovada → campanha publicada automaticamente (US002); rejeitada → não é publicada.
+  const atualizarStatusCampanha = (status: 'ativa' | 'rascunho') => {
+    const idCampanha = Number(solicitacao?.campanha_id)
+    if (!Number.isNaN(idCampanha)) atualizarCampanha(idCampanha, { status })
+  }
+
+  const handleRejeitar = () => { setErroDecisao(null); setDecisao('rejecting') }
+  const handleCancelarRejeicao = () => { setDecisao('idle'); setJustificativa(''); setJustError(false); setErroDecisao(null) }
+  const adicionarMotivo = (motivo: string) => {
+    setJustificativa(atual => (atual.trim() ? `${atual.trim()} ${motivo}.` : `${motivo}.`).slice(0, LIMITE_JUSTIFICATIVA))
+    setJustError(false)
+  }
+  const handleConfirmarRejeicao = async () => {
     if (!justificativa.trim()) { setJustError(true); return }
-    if (campanha) {
-      atualizarCampanha(campanha.id, { status: 'rascunho' })
+    setErroDecisao(null)
+    try {
+      await rejeitar.mutateAsync({ id, gestorNome, justificativa })
+      atualizarStatusCampanha('rascunho')
+      setDecisao('rejected')
+    } catch (err) {
+      setErroDecisao(mensagemErroDecisao(err))
+      // 409: já foi decidida por outro gestor — fecha o modal; a tela recarrega com o resultado.
+      if (statusHttp(err) === 409) setDecisao('idle')
     }
-    if (solicitacao) {
-      atualizarSolicitacao(solicitacao.id, { nome: '[REJEITADA] ' + solicitacao.nome })
-    }
-    setDecisao('rejected')
   }
-  const handleAprovar = () => {
-    if (campanha) {
-      atualizarCampanha(campanha.id, { status: 'ativa' })
+  // F12: aprovar pede confirmação antes de publicar a campanha.
+  const handleAprovar = () => { setErroDecisao(null); setDecisao('confirming') }
+  const handleConfirmarAprovacao = async () => {
+    try {
+      await aprovar.mutateAsync({ id, gestorNome })
+      atualizarStatusCampanha('ativa')
+      setDecisao('approved')
+    } catch (err) {
+      setErroDecisao(mensagemErroDecisao(err))
+      setDecisao('idle')
     }
-    if (solicitacao) {
-      atualizarSolicitacao(solicitacao.id, { nome: '[APROVADA] ' + solicitacao.nome })
-    }
-    setDecisao('approved')
   }
 
-  if (!solicitacao || !campanha) {
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center px-8 py-16">
+        <p className="text-sm text-slate-400">Carregando solicitação…</p>
+      </div>
+    )
+  }
+
+  if (!solicitacao) {
     return (
       <div className="flex-1 flex items-center justify-center px-8">
         <div className="text-center">
@@ -1080,6 +1138,27 @@ export function ManagerReviewPage() {
     )
   }
 
+  const { beneficio, mecanica, restricoes, analise } = solicitacao
+  const pendencias = verificarPendencias(solicitacao)
+
+  const pendente = solicitacao.status === 'Aguardando análise'
+  const statusBadge = {
+    'Aguardando análise': { cls: 'bg-amber-50 border-amber-200 text-amber-700', dot: 'bg-amber-400 animate-pulse' },
+    Aprovada: { cls: 'bg-green-50 border-green-200 text-green-700', dot: 'bg-green-500' },
+    Rejeitada: { cls: 'bg-red-50 border-red-200 text-red-700', dot: 'bg-red-500' },
+  }[solicitacao.status]
+  // "Ver detalhes" na tela de resultado volta para o detalhe, agora só para leitura.
+  const verDetalhes = (
+    <button
+      onClick={() => setDecisao('idle')}
+      className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors"
+    >
+      Ver detalhes
+    </button>
+  )
+
+  // Telas de resultado logo após a decisão. Ao abrir uma solicitação já decidida, a página mostra
+  // o detalhe completo só para leitura, com a decisão e a justificativa (sem botões; US002).
   if (decisao === 'approved') {
     return (
       <div className="flex-1 flex items-center justify-center px-8">
@@ -1088,14 +1167,21 @@ export function ManagerReviewPage() {
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
           </div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">Solicitação aprovada</h2>
-          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{campanha.nome}"</strong> foi aprovada.</p>
-          <p className="text-sm text-slate-500 mb-6">O status foi atualizado para <span className="font-semibold text-green-600">Ativa</span>. O administrador responsável será notificado.</p>
-          <button
-            onClick={() => navigate('/aprovacao')}
-            className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
-          >
-            Voltar à fila de aprovação
-          </button>
+          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{solicitacao.campanha_nome}"</strong> foi aprovada.</p>
+          <p className="text-sm text-slate-500 mb-1">O status foi atualizado para <span className="font-semibold text-green-600">Ativa</span>. O administrador responsável será notificado.</p>
+          {analise && (
+            <p className="text-xs text-slate-400 mb-6">Analisada por {analise.gestor_nome} em {formatarDataIso(analise.data_decisao)}.</p>
+          )}
+          {erroDecisao && <p className="mb-6 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">{erroDecisao}</p>}
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => navigate('/aprovacao')}
+              className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
+            >
+              Voltar à fila de aprovação
+            </button>
+            {verDetalhes}
+          </div>
         </div>
       </div>
     )
@@ -1109,14 +1195,24 @@ export function ManagerReviewPage() {
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </div>
           <h2 className="text-xl font-semibold text-slate-800 mb-2">Solicitação rejeitada</h2>
-          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{campanha.nome}"</strong> foi rejeitada.</p>
-          <p className="text-sm text-slate-500 mb-6">O administrador responsável será notificado com a justificativa informada.</p>
-          <button
-            onClick={() => navigate('/aprovacao')}
-            className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
-          >
-            Voltar à fila de aprovação
-          </button>
+          <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{solicitacao.campanha_nome}"</strong> foi rejeitada.</p>
+          <p className="text-sm text-slate-500 mb-1">O administrador responsável será notificado com a justificativa informada.</p>
+          {analise && (
+            <p className="text-xs text-slate-400 mb-6">
+              Analisada por {analise.gestor_nome} em {formatarDataIso(analise.data_decisao)}.
+              {analise.justificativa && <> Justificativa: "{analise.justificativa}"</>}
+            </p>
+          )}
+          {erroDecisao && <p className="mb-6 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">{erroDecisao}</p>}
+          <div className="flex justify-center gap-3">
+            <button
+              onClick={() => navigate('/aprovacao')}
+              className="px-5 py-2.5 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
+            >
+              Voltar à fila de aprovação
+            </button>
+            {verDetalhes}
+          </div>
         </div>
       </div>
     )
@@ -1129,17 +1225,21 @@ export function ManagerReviewPage() {
         <div className="flex items-center gap-2 text-xs text-slate-500 mb-3">
           <span>Fila de aprovação</span>
           <IconChevronRight />
-          <span className="text-slate-700 font-medium">Analisar solicitação</span>
+          <span className="text-slate-700 font-medium">{pendente ? 'Analisar solicitação' : 'Detalhes da solicitação'}</span>
         </div>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Analisar solicitação de campanha</h1>
-            <p className="text-sm text-slate-500 mt-1">Revise os dados da campanha antes de tomar uma decisão.</p>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              {pendente ? 'Analisar solicitação de campanha' : 'Detalhes da solicitação'}
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              {pendente ? 'Revise os dados da campanha antes de tomar uma decisão.' : 'Solicitação já analisada. Confira os dados e a decisão registrada.'}
+            </p>
           </div>
           <div className="flex-shrink-0 mt-1">
-            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              Aguardando análise
+            <span className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold ${statusBadge.cls}`}>
+              <span className={`w-2 h-2 rounded-full ${statusBadge.dot}`} />
+              {solicitacao.status}
             </span>
           </div>
         </div>
@@ -1147,6 +1247,25 @@ export function ManagerReviewPage() {
 
       {/* Content grid */}
       <div className="px-8 pb-10 space-y-4 max-w-4xl">
+
+        {/* Aviso de configuração faltando */}
+        {pendencias.length > 0 && (
+          <div role="alert" className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" className="flex-shrink-0 mt-0.5">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <div className="text-amber-900">
+              <p className="text-sm font-semibold">
+                {pendencias.length === 1 ? 'Falta 1 configuração nesta campanha' : `Faltam ${pendencias.length} configurações nesta campanha`}
+              </p>
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-sm">
+                {pendencias.map(p => (
+                  <li key={`${p.secao}-${p.campo}`}><span className="font-medium">{p.secao}:</span> {p.campo}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
 
         {/* 1. Informações da campanha */}
         <InfoCard
@@ -1157,18 +1276,20 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Nome da campanha" value={campanha.nome} highlight />
-          <InfoRow label="Data de início" value={campanha.inicio} />
-          <InfoRow label="Data de término" value={campanha.fim} />
+          <InfoRow label="Nome da campanha" value={solicitacao.campanha_nome} highlight />
+          <InfoRow label="Descrição" value={solicitacao.descricao} />
+          <InfoRow label="Data de início" value={formatarDataIso(solicitacao.periodo_inicio)} />
+          <InfoRow label="Data de término" value={formatarDataIso(solicitacao.periodo_fim)} />
           <InfoRow
             label="Administrador responsável"
             value={
               <span className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">BC</span>
-                {solicitacao.solicitante}
+                <span className="w-6 h-6 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">{iniciais(solicitacao.administrador_nome)}</span>
+                {solicitacao.administrador_nome}
               </span>
             }
           />
+          <InfoRow label="Data da solicitação" value={formatarDataIso(solicitacao.data_solicitacao)} />
         </InfoCard>
 
         {/* 2. Benefício */}
@@ -1180,8 +1301,12 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Benefício" value={campanha.beneficio} />
-          <InfoRow label="Limite de vouchers" value={`${campanha.vouchersTotal.toLocaleString()} vouchers`} />
+          <InfoRow label="Tipo de benefício" value={beneficio.tipo && <TagPill color="blue">{beneficio.tipo}</TagPill>} />
+          {beneficio.tipo !== 'Frete grátis' && <InfoRow label="Valor do benefício" value={beneficio.valor} />}
+          <InfoRow
+            label="Limite de vouchers"
+            value={solicitacao.limite_vouchers && `${solicitacao.limite_vouchers.toLocaleString('pt-BR')} vouchers`}
+          />
         </InfoCard>
 
         {/* 3. Mecânica e regras */}
@@ -1193,8 +1318,31 @@ export function ManagerReviewPage() {
             </svg>
           }
         >
-          <InfoRow label="Status atual" value={<TagPill color="blue">{campanha.status}</TagPill>} />
-          <InfoRow label="Vouchers utilizados" value={`${campanha.vouchersUsados.toLocaleString()} / ${campanha.vouchersTotal.toLocaleString()}`} />
+          <InfoRow label="Tipo de mecânica" value={mecanica.tipo} />
+          {mecanica.segmento_cliente && (
+            <InfoRow label="Segmento de cliente" value={<TagPill color="blue">{mecanica.segmento_cliente}</TagPill>} />
+          )}
+          <InfoRow
+            label="Condições configuradas"
+            missing={mecanica.condicoes.length === 0}
+            value={
+              <>
+                <ol className="space-y-1.5">
+                  {mecanica.condicoes.map((condicao, i) => (
+                    <li key={condicao} className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-[11px] font-semibold flex-shrink-0">{i + 1}</span>
+                      {condicao}
+                    </li>
+                  ))}
+                </ol>
+                {mecanica.condicoes.length > 1 && (
+                  <p className="mt-2 text-xs font-normal text-slate-400">
+                    Combinação: {mecanica.combinacao === 'todas' ? 'todas as condições devem ser atendidas' : 'basta atender a uma das condições'}
+                  </p>
+                )}
+              </>
+            }
+          />
         </InfoCard>
 
         {/* 4. Restrições de uso */}
@@ -1207,11 +1355,33 @@ export function ManagerReviewPage() {
           }
         >
           <InfoRow
-            label="Período de utilização"
+            label="Compra mínima"
+            value={restricoes.compra_minima ? restricoes.compra_minima.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Sem mínimo'}
+          />
+          <InfoRow
+            label="Limite por cliente"
+            value={restricoes.limite_por_cliente
+              ? `${restricoes.limite_por_cliente} ${restricoes.limite_por_cliente === 1 ? 'utilização' : 'utilizações'}`
+              : 'Sem limite'}
+          />
+          <InfoRow
+            label="Canal permitido"
+            missing={restricoes.canais.length === 0}
             value={
-              <span className="text-slate-800">
-                {campanha.inicio} <span className="text-slate-400 font-normal mx-1">→</span> {campanha.fim}
+              <span className="flex flex-wrap gap-1.5">
+                {restricoes.canais.map(canal => <TagPill key={canal}>{canal}</TagPill>)}
               </span>
+            }
+          />
+          <InfoRow
+            label="Período de utilização"
+            missing={!restricoes.uso_inicio || !restricoes.uso_fim}
+            value={
+              restricoes.uso_inicio && restricoes.uso_fim && (
+                <span className="text-slate-800">
+                  {formatarDataIso(restricoes.uso_inicio)} <span className="text-slate-400 font-normal mx-1">→</span> {formatarDataIso(restricoes.uso_fim)}
+                </span>
+              )
             }
           />
         </InfoCard>
@@ -1228,16 +1398,59 @@ export function ManagerReviewPage() {
           </div>
 
           <div className="px-6 py-5">
-            {decisao === 'idle' && (
+            {erroDecisao && (
+              <p className="mb-4 rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-xs text-red-700">{erroDecisao}</p>
+            )}
+
+            {/* Já decidida: mostra o resultado e a justificativa, sem botões (só pode decidir "Aguardando análise"). */}
+            {!pendente && (
+              <div className="space-y-4">
+                <p className="text-sm text-slate-600">
+                  {solicitacao.status === 'Aprovada'
+                    ? 'Solicitação aprovada. A campanha foi publicada automaticamente.'
+                    : 'Solicitação rejeitada. A campanha não foi publicada.'}
+                </p>
+                {analise && (
+                  <div>
+                    <InfoRow label="Analisada por" value={analise.gestor_nome} />
+                    <InfoRow label="Data da decisão" value={formatarDataIso(analise.data_decisao)} />
+                  </div>
+                )}
+                {solicitacao.status === 'Rejeitada' && (
+                  <div className="rounded-xl bg-red-50 border border-red-100 px-4 py-3">
+                    <p className="text-xs font-semibold text-red-700 mb-1">Justificativa da rejeição</p>
+                    <p className="text-sm text-red-800 whitespace-pre-line">
+                      {analise?.justificativa || 'Nenhuma justificativa registrada.'}
+                    </p>
+                  </div>
+                )}
+                <button
+                  onClick={() => navigate('/aprovacao')}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-colors"
+                >
+                  Voltar à fila de aprovação
+                </button>
+              </div>
+            )}
+
+            {/* F12: botões só existem enquanto a solicitação está "Aguardando análise". */}
+            {pendente && (
               <>
                 <p className="text-sm text-slate-500 mb-5">
                   Após revisar todos os dados, selecione uma das ações abaixo. A decisão será registrada e o administrador responsável será notificado.
                 </p>
+                {/* US004/US005: campanha com configuração faltando não pode ser publicada, e aprovar publica (US002). */}
+                {pendencias.length > 0 && (
+                  <p className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">
+                    A aprovação está bloqueada porque a campanha tem configurações faltando. Rejeite informando o que precisa ser ajustado.
+                  </p>
+                )}
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={handleRejeitar}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border-2 border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 transition-all"
+                    disabled={enviando}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold border-2 border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 transition-all disabled:opacity-50"
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
                     Rejeitar solicitação
@@ -1245,66 +1458,96 @@ export function ManagerReviewPage() {
                   <button
                     type="button"
                     onClick={handleAprovar}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-all"
+                    disabled={enviando || pendencias.length > 0}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-                    Aprovar solicitação
+                    {aprovar.isPending ? 'Aprovando…' : 'Aprovar solicitação'}
                   </button>
                 </div>
               </>
             )}
+            {/* F12: rejeitar abre um modal com justificativa obrigatória (Figma: "Rejeição de solicitação - Modal"). */}
+            <Modal open={decisao === 'rejecting'} onClose={handleCancelarRejeicao} title="Rejeitar solicitação">
+              <div className="space-y-5">
+                <p className="text-sm text-slate-500">
+                  Esta ação é irreversível. O administrador responsável será notificado com o motivo informado.
+                </p>
 
-            {decisao === 'rejecting' && (
-              <div className="space-y-4">
-                <div className="flex items-start gap-3 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" className="flex-shrink-0 mt-0.5">
-                    <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                  <p className="text-xs text-red-700">
-                    A rejeição é definitiva para esta solicitação. O administrador deverá submeter uma nova campanha caso necessário.
-                  </p>
+                <div>
+                  <p className="text-sm font-medium text-slate-700 mb-2">Motivos rápidos (opcional)</p>
+                  <div className="flex flex-wrap gap-2">
+                    {MOTIVOS_RAPIDOS.map(motivo => (
+                      <button
+                        key={motivo}
+                        type="button"
+                        onClick={() => adicionarMotivo(motivo)}
+                        className="px-3 py-1.5 rounded-full border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 hover:border-red-200 hover:text-red-600 transition-colors"
+                      >
+                        {motivo}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Justificativa da rejeição <span className="text-red-400">*</span>
+                  <label htmlFor="justificativa-rejeicao" className="block text-sm font-medium text-slate-700 mb-1.5">
+                    Motivo da rejeição <span className="text-red-400">*</span>
                   </label>
                   <textarea
+                    id="justificativa-rejeicao"
                     rows={4}
+                    maxLength={LIMITE_JUSTIFICATIVA}
                     value={justificativa}
                     onChange={e => { setJustificativa(e.target.value); if (e.target.value.trim()) setJustError(false) }}
-                    placeholder="Informe o motivo da rejeição..."
+                    placeholder="Descreva o motivo da rejeição desta campanha..."
                     className={`w-full px-3 py-2.5 text-sm text-slate-800 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400/30 focus:border-red-400 placeholder:text-slate-400 transition-all resize-none ${
                       justError ? 'border-red-400 bg-red-50' : 'border-slate-200'
                     }`}
                   />
-                  {justError && (
-                    <p className="mt-1.5 text-xs text-red-500 flex items-center gap-1">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>
-                      A justificativa é obrigatória para rejeitar a solicitação.
-                    </p>
-                  )}
+                  <div className="mt-1 flex items-start justify-between gap-3">
+                    {justError ? (
+                      <p className="text-xs text-red-500">A justificativa é obrigatória para rejeitar a solicitação.</p>
+                    ) : <span />}
+                    <p className="text-xs text-slate-400 flex-shrink-0">{justificativa.length} / {LIMITE_JUSTIFICATIVA} caracteres</p>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-3 pt-1">
+                {erroDecisao && (
+                  <p className="rounded-xl bg-red-50 border border-red-100 px-4 py-3 text-xs text-red-700">{erroDecisao}</p>
+                )}
+
+                <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
                   <button
                     type="button"
                     onClick={handleCancelarRejeicao}
-                    className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+                    disabled={rejeitar.isPending}
+                    className="px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
                   >
                     Cancelar
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmarRejeicao}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 shadow-sm transition-all"
+                    disabled={rejeitar.isPending}
+                    className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 shadow-sm transition-all disabled:opacity-50"
                   >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                    Confirmar rejeição
+                    {rejeitar.isPending ? 'Rejeitando…' : 'Confirmar rejeição'}
                   </button>
                 </div>
               </div>
-            )}
+            </Modal>
+
+            {/* F12: aprovar pede confirmação, porque a aprovação publica a campanha automaticamente (US002). */}
+            <ConfirmDialog
+              open={decisao === 'confirming'}
+              title="Aprovar solicitação"
+              message={`Ao aprovar, a campanha "${solicitacao.campanha_nome}" será publicada automaticamente e ficará disponível aos clientes. Deseja continuar?`}
+              confirmLabel="Aprovar e publicar"
+              loading={aprovar.isPending}
+              onConfirm={handleConfirmarAprovacao}
+              onCancel={() => setDecisao('idle')}
+            />
           </div>
         </div>
       </div>

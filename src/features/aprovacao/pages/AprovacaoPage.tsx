@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ClipboardCheck, Search } from 'lucide-react'
+import { ArrowUpRight, ClipboardCheck, Eye, Search } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
 import { FilterBar } from '@/components/common/FilterBar'
 import { iniciais } from '@/components/layout/navegacao'
@@ -260,7 +260,14 @@ export default function AprovacaoPage() {
                               <ArrowUpRight size={13} />
                             </Link>
                           ) : (
-                            <span className="text-xs text-slate-400">Decidida</span>
+                            // Decididas abrem o detalhe só para leitura, com a decisão e a justificativa.
+                            <Link
+                              to={`/aprovacao/${s.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
+                            >
+                              <Eye size={13} />
+                              Ver detalhes
+                            </Link>
                           )}
                         </td>
                       </tr>
