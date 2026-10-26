@@ -1,7 +1,8 @@
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import type { Usuario } from '@/types'
-import { login as loginService } from '@/features/auth/services/auth.service'
+import { login as loginService, logout as logoutService, obterUsuarioAtual } from '@/features/auth/services/auth.service'
 import type { LoginFormValues } from '@/features/auth/types'
+import { definirSessao, limparSessao, obterSessao } from '@/lib/sessao'
 
 interface AuthContextType {
   usuario: Usuario | null
@@ -12,31 +13,24 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-function lerUsuarioArmazenado(): Usuario | null {
-  if (!localStorage.getItem('token')) return null
-  const bruto = localStorage.getItem('usuario')
-  if (!bruto) return null
-  try {
-    return JSON.parse(bruto) as Usuario
-  } catch {
-    return null
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState<Usuario | null>(() => lerUsuarioArmazenado())
+  const [usuario, setUsuario] = useState<Usuario | null>(null)
+
+  // Ao montar, reidrata o usuário a partir do cookie de sessão (sem token no navegador).
+  useEffect(() => {
+    obterSessao(obterUsuarioAtual).then(setUsuario)
+  }, [])
 
   const login = async (dados: LoginFormValues) => {
-    const resposta = await loginService(dados)
-    localStorage.setItem('token', resposta.token)
-    localStorage.setItem('usuario', JSON.stringify(resposta.usuario))
-    setUsuario(resposta.usuario)
+    const usuarioLogado = await loginService(dados)
+    definirSessao(usuarioLogado)
+    setUsuario(usuarioLogado)
   }
 
   const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('usuario')
+    limparSessao()
     setUsuario(null)
+    void logoutService()
   }
 
   return (

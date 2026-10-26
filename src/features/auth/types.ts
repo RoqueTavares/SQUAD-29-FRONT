@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import type { Usuario } from '@/types'
 
 export const loginSchema = z.object({
   email: z.string().min(1, 'Informe o e-mail').email('E-mail inválido'),
@@ -8,7 +7,15 @@ export const loginSchema = z.object({
 
 export type LoginFormValues = z.infer<typeof loginSchema>
 
+// Resposta da API (`/auth/login`, `/auth/me`). Os tokens vêm em cookies HttpOnly, não no corpo.
+export interface UsuarioAutenticadoResponse {
+  id: string
+  nome: string
+  email: string
+  perfil: 'Administrador' | 'Gestor'
+}
+
 export interface LoginResponse {
-  token: string
-  usuario: Usuario
+  usuario: UsuarioAutenticadoResponse
+  accessTokenExpiraEm: string
 }

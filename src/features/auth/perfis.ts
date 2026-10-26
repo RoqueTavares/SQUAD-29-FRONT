@@ -1,7 +1,7 @@
 import type { PapelUsuario, Usuario } from '@/types'
 
-// Enquanto o login (mock) não informa o perfil de acesso, o usuário é tratado como administrador.
-const PAPEL_PADRAO: PapelUsuario = 'admin'
+// Usuário sem papel definido recebe o menor privilégio, nunca o de administrador.
+const PAPEL_PADRAO: PapelUsuario = 'cliente'
 
 export function papelDe(usuario: Usuario): PapelUsuario {
   return usuario.papel ?? PAPEL_PADRAO
