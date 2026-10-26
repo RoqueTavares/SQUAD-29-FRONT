@@ -121,7 +121,7 @@ let solicitacoes: SolicitacaoDetalhe[] = [
       uso_inicio: '2026-12-02',
       uso_fim: '2026-12-02',
     },
-    analise: { gestor_nome: 'Rafael Almeida', data_decisao: '2026-10-09', justificativa: null },
+    analise: { gestor_nome: 'Rafael Almeida', data_decisao: '2026-10-09T09:40:00', justificativa: null },
   },
   {
     id: '5',
@@ -148,7 +148,7 @@ let solicitacoes: SolicitacaoDetalhe[] = [
       uso_inicio: '2026-09-15',
       uso_fim: '2026-09-22',
     },
-    analise: { gestor_nome: 'Rafael Almeida', data_decisao: '2026-09-03', justificativa: null },
+    analise: { gestor_nome: 'Rafael Almeida', data_decisao: '2026-09-03T11:05:00', justificativa: null },
   },
   {
     id: '6',
@@ -177,7 +177,7 @@ let solicitacoes: SolicitacaoDetalhe[] = [
     },
     analise: {
       gestor_nome: 'Rafael Almeida',
-      data_decisao: '2026-08-30',
+      data_decisao: '2026-08-30T16:20:00',
       justificativa: 'Sem limite de vouchers nem valor mínimo: o custo de frete fica sem controle.',
     },
   },
@@ -206,7 +206,7 @@ let solicitacoes: SolicitacaoDetalhe[] = [
       uso_inicio: '2026-05-05',
       uso_fim: '2026-05-12',
     },
-    analise: { gestor_nome: 'Rafael Almeida', data_decisao: '2026-04-22', justificativa: null },
+    analise: { gestor_nome: 'Rafael Almeida', data_decisao: '2026-04-22T10:15:00', justificativa: null },
   },
 ]
 
@@ -214,12 +214,15 @@ function aguardar(ms = 500) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/** Data local no formato AAAA-MM-DD (toISOString usaria UTC e poderia virar o dia seguinte). */
-function hoje() {
+/**
+ * Data e hora locais da decisão, no formato AAAA-MM-DDTHH:mm:00 (Q01: "gestor e data/hora
+ * gravados"). Monta a string a partir dos componentes locais em vez de `toISOString()`, que
+ * converte para UTC e poderia mudar o dia/horário exibido.
+ */
+function agora() {
   const d = new Date()
-  const mes = String(d.getMonth() + 1).padStart(2, '0')
-  const dia = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${mes}-${dia}`
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
 }
 
 function paraItemDeLista(s: SolicitacaoDetalhe): SolicitacaoListaItem {
@@ -274,7 +277,7 @@ export async function aprovarSolicitacao(id: string, gestorNome: string): Promis
   buscarPendente(id)
   return atualizar(id, {
     status: 'Aprovada',
-    analise: { gestor_nome: gestorNome, data_decisao: hoje(), justificativa: null },
+    analise: { gestor_nome: gestorNome, data_decisao: agora(), justificativa: null },
   })
 }
 
@@ -289,6 +292,6 @@ export async function rejeitarSolicitacao(
   if (!justificativa.trim()) throw new ErroSolicitacao('Informe a justificativa da rejeição.', 400)
   return atualizar(id, {
     status: 'Rejeitada',
-    analise: { gestor_nome: gestorNome, data_decisao: hoje(), justificativa: justificativa.trim() },
+    analise: { gestor_nome: gestorNome, data_decisao: agora(), justificativa: justificativa.trim() },
   })
 }

@@ -1,4 +1,4 @@
-import { formatDateOnly } from '@/lib/utils'
+import { formatDateTime } from '@/lib/utils'
 import type { SolicitacaoListaItem } from '../types'
 
 interface DecisaoInfoProps {
@@ -21,7 +21,7 @@ export function DecisaoInfo({ status, analise }: DecisaoInfoProps) {
       </div>
       <div className="flex items-start gap-4 py-1">
         <p className="w-48 flex-shrink-0 text-sm text-slate-500">Data da decisão</p>
-        <p className="text-sm font-medium text-slate-800">{formatDateOnly(analise.data_decisao)}</p>
+        <p className="text-sm font-medium text-slate-800">{formatDateTime(analise.data_decisao)}</p>
       </div>
       {status === 'Rejeitada' && (
         <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">

@@ -5,7 +5,7 @@ import { useAuthContext } from '@/context/AuthContext'
 import { iniciais } from '@/components/layout/navegacao'
 import { Modal } from '@/components/common/Modal'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { formatDateOnly as formatarDataIso } from '@/lib/utils'
+import { formatDateOnly as formatarDataIso, formatDateTime } from '@/lib/utils'
 import { mensagemErroDecisao, statusHttp } from '@/features/aprovacao/erros'
 import { DecisaoInfo } from '@/features/aprovacao/components/DecisaoInfo'
 import {
@@ -972,7 +972,7 @@ export function CampanhasDashboardPage({ onNovaCampanha }: { onNovaCampanha: () 
                           <div className="mt-1.5 max-w-[240px]">
                             <StatusSolicitacaoBadge status="Rejeitada" />
                             <p className="mt-1 text-xs text-slate-500">
-                              Por {solicitacao.analise.gestor_nome} em {formatarDataIso(solicitacao.analise.data_decisao)}
+                              Por {solicitacao.analise.gestor_nome} em {formatDateTime(solicitacao.analise.data_decisao)}
                               {solicitacao.analise.justificativa && (
                                 <span className="block italic">"{solicitacao.analise.justificativa}"</span>
                               )}
@@ -1197,7 +1197,7 @@ export function ManagerReviewPage() {
           <p className="text-sm text-slate-500 mb-1">A campanha <strong className="text-slate-700">"{solicitacao.campanha_nome}"</strong> foi aprovada.</p>
           <p className="text-sm text-slate-500 mb-1">O status foi atualizado para <span className="font-semibold text-green-600">Ativa</span>. O administrador responsável será notificado.</p>
           {analise && (
-            <p className="text-xs text-slate-400 mb-6">Analisada por {analise.gestor_nome} em {formatarDataIso(analise.data_decisao)}.</p>
+            <p className="text-xs text-slate-400 mb-6">Analisada por {analise.gestor_nome} em {formatDateTime(analise.data_decisao)}.</p>
           )}
           {erroDecisao && <p className="mb-6 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">{erroDecisao}</p>}
           <div className="flex justify-center gap-3">
@@ -1226,7 +1226,7 @@ export function ManagerReviewPage() {
           <p className="text-sm text-slate-500 mb-1">O administrador responsável será notificado com a justificativa informada.</p>
           {analise && (
             <p className="text-xs text-slate-400 mb-6">
-              Analisada por {analise.gestor_nome} em {formatarDataIso(analise.data_decisao)}.
+              Analisada por {analise.gestor_nome} em {formatDateTime(analise.data_decisao)}.
               {analise.justificativa && <> Justificativa: "{analise.justificativa}"</>}
             </p>
           )}
