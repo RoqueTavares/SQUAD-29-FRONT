@@ -1,30 +1,70 @@
-import type { Usuario } from '@/types'
+import { api } from '@/lib/api'
+import type { PapelUsuario, Usuario } from '@/types'
 import type { LoginFormValues, LoginResponse } from '../types'
 
-// MOCK: backend ainda não expõe nenhum endpoint de autenticação (ver docs/CONTEXTO_SISTEMA.md
-// do repositório SQUAD-29-BACK). Quando existir, trocar o corpo desta função por uma chamada
-// `api.post<LoginResponse>('/auth/login', dados)`, mantendo a mesma assinatura.
-const USUARIO_MOCK: Usuario = {
-  id: '1',
-  nome: 'Bruna Costa',
-  email: 'bruna.costa@empresa.com',
-  perfil: 'Gerente Administrativa',
-  grupo_id: '1',
+// Resposta do endpoint real de autenticação do backend:
+// POST /auth/login -> { token, perfil, expiresAt }
+interface LoginApiResponse {
+  token: string
+  perfil: string
+  expiresAt: string
 }
 
-function aguardar(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+interface TokenPayload {
+  sub?: string
+  email?: string
+  [chave: string]: unknown
+}
+
+// Decodifica o payload (claims) de um JWT sem validar assinatura — usado apenas
+// para preencher id/email do usuário na interface.
+function decodificarToken(token: string): TokenPayload {
+  try {
+    const payload = token.split('.')[1]
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'))
+        .join(''),
+    )
+    return JSON.parse(json) as TokenPayload
+  } catch {
+    return {}
+  }
+}
+
+function mapearPapel(perfil: string): PapelUsuario {
+  const normalizado = perfil.toUpperCase()
+  if (normalizado.includes('ADMIN')) return 'admin'
+  if (normalizado.includes('GESTOR')) return 'gestor'
+  return 'cliente'
+}
+
+function rotuloPerfil(perfil: string): string {
+  const normalizado = perfil.toUpperCase()
+  if (normalizado.includes('ADMIN')) return 'Administrador'
+  if (normalizado.includes('GESTOR')) return 'Gestor'
+  return perfil
 }
 
 export async function login(dados: LoginFormValues): Promise<LoginResponse> {
-  await aguardar(500)
+  const { data } = await api.post<LoginApiResponse>('/auth/login', {
+    email: dados.email,
+    senha: dados.senha,
+  })
 
-  if (dados.email.trim().toLowerCase() !== USUARIO_MOCK.email) {
-    throw new Error('E-mail ou senha inválidos.')
+  const payload = decodificarToken(data.token)
+  const email = payload.email ?? dados.email.trim().toLowerCase()
+
+  const usuario: Usuario = {
+    id: payload.sub ?? '',
+    nome: email.split('@')[0],
+    email,
+    perfil: rotuloPerfil(data.perfil),
+    papel: mapearPapel(data.perfil),
+    grupo_id: '',
   }
 
-  return {
-    token: `mock-token-${Date.now()}`,
-    usuario: USUARIO_MOCK,
-  }
+  return { token: data.token, usuario }
 }

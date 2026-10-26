@@ -151,8 +151,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-5 text-center text-xs text-slate-400">
-            Ambiente de demonstração — use bruna.costa@empresa.com com qualquer senha (mín. 6
-            caracteres).
+            Acesse com as credenciais cadastradas no sistema.
           </p>
         </div>
       </div>
