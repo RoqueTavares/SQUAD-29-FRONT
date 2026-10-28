@@ -1,24 +1,25 @@
-import { useState } from 'react'
-import { useForm, useFieldArray } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, ShoppingCart, Trash2 } from 'lucide-react'
+import { IdCard, ShoppingCart, Trash2 } from 'lucide-react'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatCurrency } from '@/lib/utils'
+import { formatarCpf } from '@/lib/cpf'
+import { useClienteIdentificado } from '@/context/ClienteIdentificadoContext'
 import { useCanais, useLojas } from '@/hooks/useCadastros'
+import { ProdutoAutocomplete } from '@/features/produtos/components/ProdutoAutocomplete'
 import { useRegistrarCompra } from '../hooks/useVendas'
-import { CLIENTES_MOCK, novaTransacaoFormSchema, type NovaTransacaoFormValues } from '../types'
+import { novaTransacaoFormSchema, type NovaTransacaoFormValues } from '../types'
 import type { TransacaoCompra } from '../types'
-
-const ITEM_VAZIO = { descricao: '', quantidade: 1, valor_unitario: 0 }
 
 const VALORES_VAZIOS: NovaTransacaoFormValues = {
   cliente_id: '',
   loja_id: '',
   canal_id: '',
   voucher_codigo: '',
-  itens: [ITEM_VAZIO],
+  itens: [],
 }
 
 export default function NovaTransacaoPage() {
@@ -26,6 +27,7 @@ export default function NovaTransacaoPage() {
   const { data: lojas = [] } = useLojas()
   const { data: canais = [] } = useCanais()
   const registrarCompra = useRegistrarCompra()
+  const { cliente, abrirModal } = useClienteIdentificado()
   const [ultimaVenda, setUltimaVenda] = useState<TransacaoCompra | null>(null)
 
   const {
@@ -33,16 +35,24 @@ export default function NovaTransacaoPage() {
     control,
     handleSubmit,
     reset,
-    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<NovaTransacaoFormValues>({
     resolver: zodResolver(novaTransacaoFormSchema),
     defaultValues: VALORES_VAZIOS,
   })
 
+  // F17: o cliente vem identificado por CPF (ClienteIdentificadoContext), não é mais escolhido
+  // aqui num seletor.
+  useEffect(() => {
+    setValue('cliente_id', cliente?.id ?? '')
+  }, [cliente, setValue])
+
   const { fields, append, remove } = useFieldArray({ control, name: 'itens' })
 
-  const itensAtuais = watch('itens')
+  // `useWatch` (em vez de `form.watch`) acompanha `reset()` corretamente — com `watch`, o total
+  // ficava com o valor antigo depois de finalizar a compra, mesmo com o carrinho já vazio.
+  const itensAtuais = useWatch({ control, name: 'itens' })
   const valorTotal = itensAtuais.reduce(
     (total, item) => total + (Number(item.quantidade) || 0) * (Number(item.valor_unitario) || 0),
     0
@@ -61,11 +71,34 @@ export default function NovaTransacaoPage() {
         itens: dados.itens,
       })
       setUltimaVenda(venda)
-      showToast('Venda registrada com sucesso.')
+      showToast('Compra finalizada com sucesso.')
       reset(VALORES_VAZIOS)
     } catch (error) {
       showToast(getErrorMessage(error), 'error')
     }
+  }
+
+  if (!cliente) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-10 text-center">
+          <IdCard className="h-10 w-10 text-amber-500" />
+          <div>
+            <p className="text-sm font-semibold text-amber-900">Nenhum cliente identificado</p>
+            <p className="mt-1 text-sm text-amber-700">
+              Identifique o cliente pelo CPF antes de registrar uma venda.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={abrirModal}
+            className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          >
+            Identificar cliente
+          </button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -82,22 +115,23 @@ export default function NovaTransacaoPage() {
         noValidate
         className="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm"
       >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div>
-            <FieldLabel>Cliente</FieldLabel>
-            <select className={selectClass} {...register('cliente_id')}>
-              <option value="" disabled>
-                Selecione o cliente
-              </option>
-              {CLIENTES_MOCK.map((cliente) => (
-                <option key={cliente.id} value={cliente.id}>
-                  {cliente.nome} — {cliente.cpf}
-                </option>
-              ))}
-            </select>
-            <FieldError message={errors.cliente_id?.message} />
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3">
+          <div className="flex items-center gap-2 text-green-800">
+            <IdCard className="h-4 w-4 flex-shrink-0" />
+            <span className="text-sm font-medium">{cliente.nome}</span>
+            <span className="text-sm text-green-600">— {formatarCpf(cliente.cpf)}</span>
           </div>
+          <button
+            type="button"
+            onClick={abrirModal}
+            className="text-sm font-medium text-blue-600 hover:text-blue-700"
+          >
+            Trocar cliente
+          </button>
+        </div>
+        <FieldError message={errors.cliente_id?.message} />
 
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <FieldLabel>Loja</FieldLabel>
             <select className={selectClass} {...register('loja_id')}>
@@ -140,63 +174,68 @@ export default function NovaTransacaoPage() {
         </div>
 
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <FieldLabel>Itens da compra</FieldLabel>
-            <button
-              type="button"
-              onClick={() => append(ITEM_VAZIO)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
-            >
-              <Plus size={13} />
-              Adicionar item
-            </button>
-          </div>
+          <FieldLabel>Adicionar produto</FieldLabel>
+          <ProdutoAutocomplete
+            onSelecionar={(produto) =>
+              append({
+                produto_id: produto.id,
+                descricao: produto.nome,
+                quantidade: 1,
+                valor_unitario: produto.preco,
+              })
+            }
+          />
+        </div>
+
+        <div className="space-y-3">
+          <FieldLabel>Itens da compra</FieldLabel>
           <FieldError message={errors.itens?.message} />
 
-          <div className="space-y-3">
-            {fields.map((field, index) => (
-              <div key={field.id} className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 p-3 md:grid-cols-[1fr_auto_auto_auto]">
-                <div>
-                  <input
-                    className={inputClass}
-                    placeholder="Descrição do item"
-                    {...register(`itens.${index}.descricao` as const)}
-                  />
-                  <FieldError message={errors.itens?.[index]?.descricao?.message} />
-                </div>
-                <div className="w-24">
-                  <input
-                    type="number"
-                    min={1}
-                    className={inputClass}
-                    placeholder="Qtd."
-                    {...register(`itens.${index}.quantidade` as const)}
-                  />
-                  <FieldError message={errors.itens?.[index]?.quantidade?.message} />
-                </div>
-                <div className="w-32">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={0}
-                    className={inputClass}
-                    placeholder="Valor unit."
-                    {...register(`itens.${index}.valor_unitario` as const)}
-                  />
-                  <FieldError message={errors.itens?.[index]?.valor_unitario?.message} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => remove(index)}
-                  disabled={fields.length === 1}
-                  aria-label="Remover item"
-                  className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition-all hover:border-red-200 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
+          {fields.length === 0 ? (
+            <div className="rounded-xl border-2 border-dashed border-slate-200 px-6 py-8 text-center">
+              <p className="text-sm text-slate-400">Carrinho vazio. Busque um produto acima para adicionar.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {fields.map((field, index) => (
+                <div
+                  key={field.id}
+                  className="grid grid-cols-1 items-center gap-3 rounded-xl border border-slate-200 p-3 md:grid-cols-[1fr_auto_auto_auto]"
                 >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
+                  <p className="truncate text-sm font-medium text-slate-800">{itensAtuais[index]?.descricao}</p>
+                  <div className="w-24">
+                    <input
+                      type="number"
+                      min={1}
+                      className={inputClass}
+                      placeholder="Qtd."
+                      {...register(`itens.${index}.quantidade` as const)}
+                    />
+                    <FieldError message={errors.itens?.[index]?.quantidade?.message} />
+                  </div>
+                  <div className="w-32">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      className={inputClass}
+                      placeholder="Valor unit."
+                      {...register(`itens.${index}.valor_unitario` as const)}
+                    />
+                    <FieldError message={errors.itens?.[index]?.valor_unitario?.message} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => remove(index)}
+                    aria-label="Remover item"
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition-all hover:border-red-200 hover:text-red-600"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between border-t border-slate-100 pt-4">
@@ -206,18 +245,18 @@ export default function NovaTransacaoPage() {
           </div>
           <button
             type="submit"
-            disabled={isSubmitting}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 disabled:opacity-60"
+            disabled={isSubmitting || fields.length === 0}
+            className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <ShoppingCart size={15} />
-            {isSubmitting ? 'Registrando…' : 'Registrar venda'}
+            {isSubmitting ? 'Finalizando…' : 'Finalizar compra'}
           </button>
         </div>
       </form>
 
       {ultimaVenda && (
         <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-          <p className="font-semibold">Última venda registrada</p>
+          <p className="font-semibold">Última compra finalizada</p>
           <p className="mt-1">
             Transação <span className="font-mono">{ultimaVenda.id}</span> — {formatCurrency(ultimaVenda.valor_total)}
             {ultimaVenda.voucher_id && ' — voucher aplicado'}

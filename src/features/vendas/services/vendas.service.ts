@@ -24,8 +24,7 @@ export async function registrarCompra(dados: RegistrarCompraDto): Promise<Transa
     throw new Error('Voucher inválido ou expirado para esta compra.')
   }
 
-  const itens = dados.itens.map((item) => ({ ...item, produto_id: gerarId() }))
-  const valorTotal = itens.reduce((total, item) => total + item.quantidade * item.valor_unitario, 0)
+  const valorTotal = dados.itens.reduce((total, item) => total + item.quantidade * item.valor_unitario, 0)
 
   const nova: TransacaoCompra = {
     id: gerarId(),
@@ -35,7 +34,7 @@ export async function registrarCompra(dados: RegistrarCompraDto): Promise<Transa
     voucher_id: dados.voucher_codigo ? gerarId() : null,
     valor_total: valorTotal,
     data_transacao: new Date().toISOString(),
-    itens,
+    itens: dados.itens,
   }
 
   transacoes = [...transacoes, nova]

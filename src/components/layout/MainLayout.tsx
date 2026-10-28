@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuthContext } from '@/context/AuthContext'
 import { useSessaoExpirada } from '@/lib/sessao'
+import { IdentificarClienteModal } from '@/features/clientes/components/IdentificarClienteModal'
 import Sidebar from './Sidebar'
 import Header from './Header'
 
@@ -24,6 +25,10 @@ export default function MainLayout() {
           <Outlet />
         </main>
       </div>
+      {/* Fora do <header> de propósito: o header tem `backdrop-blur`, que cria um containing
+          block novo em CSS e faria o `position: fixed` do modal ficar preso na área do header
+          em vez de centralizar na tela inteira. */}
+      <IdentificarClienteModal />
     </div>
   )
 }

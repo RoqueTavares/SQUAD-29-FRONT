@@ -1,22 +1,5 @@
 import { z } from 'zod'
 
-export interface ClienteOpcao {
-  id: string
-  nome: string
-  cpf: string
-}
-
-// PLACEHOLDER: Cliente ainda não tem cadastro próprio no squad (fora do escopo de F02 — Login,
-// F04 — CRUD Lojas, F05 — CRUD Canais, F06 — CRUD Tipos de Benefício). Lista fixa só para
-// preencher o seletor até existir um CRUD real, no mesmo padrão adotado para Grupo_Lojas em
-// features/lojas/types.ts.
-export const CLIENTES_MOCK: ClienteOpcao[] = [
-  { id: 'cliente-1', nome: 'João Silva', cpf: '123.456.789-00' },
-  { id: 'cliente-2', nome: 'Ana Oliveira', cpf: '987.654.321-00' },
-  { id: 'cliente-3', nome: 'Carla Souza', cpf: '456.789.123-00' },
-  { id: 'cliente-4', nome: 'Marcos Pereira', cpf: '321.654.987-00' },
-]
-
 export interface TransacaoItem {
   produto_id: string
   descricao: string
@@ -36,6 +19,8 @@ export interface TransacaoCompra {
 }
 
 export const itemCompraFormSchema = z.object({
+  // F18: o item agora vem do catálogo de produtos (busca/seed), não é mais texto livre.
+  produto_id: z.string().min(1, 'Selecione um produto'),
   descricao: z.string().min(1, 'Informe a descrição do item'),
   quantidade: z.coerce
     .number({ invalid_type_error: 'Informe uma quantidade' })
@@ -47,7 +32,7 @@ export const itemCompraFormSchema = z.object({
 })
 
 export const novaTransacaoFormSchema = z.object({
-  cliente_id: z.string().min(1, 'Selecione o cliente'),
+  cliente_id: z.string().min(1, 'Identifique o cliente pelo CPF antes de continuar'),
   loja_id: z.string().min(1, 'Selecione a loja'),
   canal_id: z.string().min(1, 'Selecione o canal'),
   voucher_codigo: z.string().optional(),
@@ -62,5 +47,5 @@ export interface RegistrarCompraDto {
   loja_id: string
   canal_id: string
   voucher_codigo: string | null
-  itens: Array<Omit<TransacaoItem, 'produto_id'>>
+  itens: TransacaoItem[]
 }

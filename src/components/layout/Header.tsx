@@ -1,7 +1,9 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Menu, Search } from 'lucide-react'
+import { Bell, IdCard, Menu, Search } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useBreadcrumb } from '@/router/breadcrumb'
+import { useClienteIdentificado } from '@/context/ClienteIdentificadoContext'
 
 interface HeaderProps {
   onAbrirMenu: () => void
@@ -9,6 +11,7 @@ interface HeaderProps {
 
 export default function Header({ onAbrirMenu }: HeaderProps) {
   const trilha = useBreadcrumb()
+  const { cliente, abrirModal } = useClienteIdentificado()
 
   return (
     <header className="flex h-16 flex-shrink-0 items-center gap-3 border-b border-blue-100 bg-white/80 px-4 backdrop-blur lg:px-6">
@@ -55,6 +58,23 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
         />
       </div>
 
+      {/* F17/F18: cliente identificado por CPF, guardado no ClienteIdentificadoContext. Fica
+          verde quando já tem alguém identificado; clicar sempre abre o modal (identificar/trocar). */}
+      <button
+        type="button"
+        onClick={abrirModal}
+        aria-label={cliente ? `Cliente identificado: ${cliente.nome}` : 'Identificar cliente'}
+        title={cliente ? `Cliente identificado: ${cliente.nome}` : 'Identificar cliente'}
+        className={cn(
+          'rounded-lg border p-2 transition-colors',
+          cliente
+            ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100'
+            : 'border-slate-200 bg-white text-[#475569] hover:bg-slate-50'
+        )}
+      >
+        <IdCard className="h-4 w-4" />
+      </button>
+
       <button
         type="button"
         className="relative rounded-lg border border-slate-200 bg-white p-2 text-[#475569] hover:bg-slate-50"
@@ -62,7 +82,6 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
       >
         <Bell className="h-4 w-4" />
       </button>
-
     </header>
   )
 }
