@@ -1,3 +1,5 @@
+import { obterUsuario } from '@/lib/sessao'
+import { temPapel } from '@/features/auth/perfis'
 import type {
   MotivoRecusa,
   ResultadoValidacaoVoucher,
@@ -140,6 +142,8 @@ let vouchers: VoucherMock[] = [
     historico: [
       evento('3-1', null, 'Disponivel', '2026-10-03T12:00:00Z'),
       evento('3-2', 'Disponivel', 'Utilizado', '2026-10-14T19:42:00Z', {
+        origem: 'Venda',
+        usuario_nome: 'Ricardo Lima',
         observacao: 'Usado na venda 7f3a91c2.',
       }),
     ],
@@ -201,6 +205,8 @@ let vouchers: VoucherMock[] = [
     historico: [
       evento('7-1', null, 'Disponivel', '2026-10-08T10:10:00Z'),
       evento('7-2', 'Disponivel', 'Utilizado', '2026-10-21T20:05:00Z', {
+        origem: 'Venda',
+        usuario_nome: 'Bruna Costa',
         observacao: 'Usado na venda 2b8e44d0.',
       }),
     ],
@@ -240,18 +246,28 @@ function paraLista(voucher: VoucherMock): VoucherListaItem {
   }
 }
 
+// Simula o 403 da API: a consulta de vouchers e do histórico é só de Administrador e Gestor. A rota
+// já barra o Cliente, mas a API não pode depender disso.
+function exigirAcessoAosVouchers() {
+  if (!temPapel(obterUsuario(), 'admin', 'gestor')) {
+    throw new Error('Você não tem permissão para consultar vouchers.')
+  }
+}
+
 /** Mais recentes primeiro. Sem `status`, devolve todos. */
 export async function listarVouchers(status?: StatusVoucher): Promise<VoucherListaItem[]> {
   await aguardar()
+  exigirAcessoAosVouchers()
   return vouchers
     .filter((voucher) => !status || voucher.status === status)
-    .sort((a, b) => b.data_geracao.localeCompare(a.data_geracao))
+    .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
     .map(paraLista)
 }
 
 /** Retorna `null` quando o voucher não existe (a tela mostra "não encontrado"). */
 export async function obterVoucher(id: string): Promise<VoucherDetalhe | null> {
   await aguardar()
+  exigirAcessoAosVouchers()
   const voucher = vouchers.find((v) => v.id === id)
   if (!voucher) return null
   return {
@@ -284,7 +300,8 @@ export async function validarVoucher(dados: ValidarVoucherDto): Promise<Resultad
   const voucher = vouchers.find((v) => v.codigo === codigo)
 
   if (!voucher) return recusa('VOUCHER_NAO_ENCONTRADO', 'Voucher não encontrado.')
-  if (voucher.status === 'Utilizado') return recusa('VOUCHER_JA_UTILIZADO', 'O voucher já foi utilizado.')
+  if (voucher.status === 'Utilizado')
+    return recusa('VOUCHER_JA_UTILIZADO', 'O voucher já foi utilizado.')
   if (voucher.status === 'Cancelado') return recusa('VOUCHER_CANCELADO', 'O voucher foi cancelado.')
   if (
     voucher.status === 'Expirado' ||
@@ -339,9 +356,18 @@ export function marcarVoucherComoUtilizado(voucherId: string, vendaId: string) {
           data_utilizacao: agora,
           historico: [
             ...voucher.historico,
-            evento(`${voucher.id}-${voucher.historico.length + 1}`, voucher.status, 'Utilizado', agora, {
-              observacao: `Usado na venda ${vendaId}.`,
-            }),
+            evento(
+              `${voucher.id}-${voucher.historico.length + 1}`,
+              voucher.status,
+              'Utilizado',
+              agora,
+              {
+                // Responsável é quem registrou a venda (na API, o usuário do token).
+                origem: 'Venda',
+                usuario_nome: obterUsuario()?.nome ?? null,
+                observacao: `Usado na venda ${vendaId}.`,
+              }
+            ),
           ],
         }
   )

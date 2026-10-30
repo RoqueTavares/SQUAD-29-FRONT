@@ -1,5 +1,12 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarCheck, CalendarClock, CalendarPlus, Megaphone, User } from 'lucide-react'
+import {
+  ArrowLeft,
+  CalendarCheck,
+  CalendarClock,
+  CalendarPlus,
+  Megaphone,
+  User,
+} from 'lucide-react'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatarCpf } from '@/lib/cpf'
 import { cn, formatDateOnly, formatDateTime } from '@/lib/utils'
@@ -72,7 +79,10 @@ export default function VoucherDetalhePage() {
   }
 
   // A API não garante a ordem do histórico; a linha do tempo sempre vai do mais antigo ao mais novo.
-  const historico = [...voucher.historico].sort((a, b) => a.data_evento.localeCompare(b.data_evento))
+  // Compara o instante, não o texto: "…00Z" e "…00.000-03:00" não ordenam certo como string.
+  const historico = [...voucher.historico].sort(
+    (a, b) => Date.parse(a.data_evento) - Date.parse(b.data_evento)
+  )
 
   return (
     <div className="space-y-4">
@@ -81,7 +91,9 @@ export default function VoucherDetalhePage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="font-mono text-2xl font-bold text-slate-900">{voucher.codigo}</h1>
-            <p className="mt-1 text-sm text-slate-500">Voucher da campanha {voucher.campanha.nome}</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Voucher da campanha {voucher.campanha.nome}
+            </p>
           </div>
           <StatusVoucherBadge status={voucher.status} />
         </div>
@@ -115,16 +127,24 @@ export default function VoucherDetalhePage() {
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-sm font-semibold text-slate-800">Datas</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Data icone={CalendarPlus} rotulo="Geração" valor={formatDateTime(voucher.data_geracao)} />
+          <Data
+            icone={CalendarPlus}
+            rotulo="Geração"
+            valor={formatDateTime(voucher.data_geracao)}
+          />
           <Data
             icone={CalendarClock}
             rotulo="Válido até"
-            valor={voucher.data_fim_validade ? formatDateOnly(voucher.data_fim_validade) : 'Sem prazo'}
+            valor={
+              voucher.data_fim_validade ? formatDateOnly(voucher.data_fim_validade) : 'Sem prazo'
+            }
           />
           <Data
             icone={CalendarCheck}
             rotulo="Utilização"
-            valor={voucher.data_utilizacao ? formatDateTime(voucher.data_utilizacao) : 'Não utilizado'}
+            valor={
+              voucher.data_utilizacao ? formatDateTime(voucher.data_utilizacao) : 'Não utilizado'
+            }
           />
         </div>
       </section>
