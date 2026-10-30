@@ -13,7 +13,10 @@ export interface TransacaoCompra {
   loja_id: string
   canal_id: string
   voucher_id: string | null
+  /** Valor já com o desconto do voucher aplicado. */
   valor_total: number
+  /** 0 quando a compra não usou voucher. */
+  desconto: number
   data_transacao: string
   itens: TransacaoItem[]
 }
@@ -35,7 +38,6 @@ export const novaTransacaoFormSchema = z.object({
   cliente_id: z.string().min(1, 'Identifique o cliente pelo CPF antes de continuar'),
   loja_id: z.string().min(1, 'Selecione a loja'),
   canal_id: z.string().min(1, 'Selecione o canal'),
-  voucher_codigo: z.string().optional(),
   itens: z.array(itemCompraFormSchema).min(1, 'Adicione ao menos um item à compra'),
 })
 

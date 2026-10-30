@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IdCard, ShoppingCart, Trash2 } from 'lucide-react'
+import { CircleAlert, CircleCheck, IdCard, ShoppingCart, Trash2 } from 'lucide-react'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
@@ -10,6 +10,9 @@ import { formatarCpf } from '@/lib/cpf'
 import { useClienteIdentificado } from '@/context/ClienteIdentificadoContext'
 import { useCanais, useLojas } from '@/hooks/useCadastros'
 import { ProdutoAutocomplete } from '@/features/produtos/components/ProdutoAutocomplete'
+import { useValidarVoucher } from '@/features/vouchers/hooks/useVouchers'
+import { mensagemDoMotivo } from '@/features/vouchers/motivos'
+import type { ResultadoValidacaoVoucher } from '@/features/vouchers/types'
 import { useRegistrarCompra } from '../hooks/useVendas'
 import { novaTransacaoFormSchema, type NovaTransacaoFormValues } from '../types'
 import type { TransacaoCompra } from '../types'
@@ -18,8 +21,13 @@ const VALORES_VAZIOS: NovaTransacaoFormValues = {
   cliente_id: '',
   loja_id: '',
   canal_id: '',
-  voucher_codigo: '',
   itens: [],
+}
+
+/** Voucher aprovado por POST /vouchers/validar, junto do carrinho e canal usados na validação. */
+type VoucherAplicado = Extract<ResultadoValidacaoVoucher, { aprovado: true }> & {
+  valor_base: number
+  canal_id: string
 }
 
 export default function NovaTransacaoPage() {
@@ -27,8 +35,13 @@ export default function NovaTransacaoPage() {
   const { data: lojas = [] } = useLojas()
   const { data: canais = [] } = useCanais()
   const registrarCompra = useRegistrarCompra()
+  const validarVoucher = useValidarVoucher()
   const { cliente, abrirModal } = useClienteIdentificado()
   const [ultimaVenda, setUltimaVenda] = useState<TransacaoCompra | null>(null)
+  const [codigoVoucher, setCodigoVoucher] = useState('')
+  const [voucher, setVoucher] = useState<VoucherAplicado | null>(null)
+  const [motivosRecusa, setMotivosRecusa] = useState<string[]>([])
+  const [avisoVoucher, setAvisoVoucher] = useState<string | null>(null)
 
   const {
     register,
@@ -44,8 +57,13 @@ export default function NovaTransacaoPage() {
 
   // F17: o cliente vem identificado por CPF (ClienteIdentificadoContext), não é mais escolhido
   // aqui num seletor.
+  // O voucher é do cliente: trocar o cliente descarta o que estava aplicado.
   useEffect(() => {
     setValue('cliente_id', cliente?.id ?? '')
+    setVoucher(null)
+    setMotivosRecusa([])
+    setAvisoVoucher(null)
+    setCodigoVoucher('')
   }, [cliente, setValue])
 
   const { fields, append, remove } = useFieldArray({ control, name: 'itens' })
@@ -58,21 +76,70 @@ export default function NovaTransacaoPage() {
     0
   )
 
+  const lojaId = useWatch({ control, name: 'loja_id' })
+  const canalId = useWatch({ control, name: 'canal_id' })
+
+  // O desconto foi calculado para um carrinho e um canal: se mudarem, o voucher precisa ser
+  // validado de novo (o valor mínimo ou o canal podem deixar de ser atendidos).
+  useEffect(() => {
+    if (voucher && (voucher.valor_base !== valorTotal || voucher.canal_id !== canalId)) {
+      setVoucher(null)
+      setAvisoVoucher('O carrinho ou o canal mudou. Clique em Aplicar para validar o voucher de novo.')
+    }
+  }, [voucher, valorTotal, canalId])
+
   const lojasAtivas = lojas.filter((loja) => loja.status === 'Ativo')
   const canaisAtivos = canais.filter((canal) => canal.status === 'Ativo')
 
+  const podeAplicarVoucher = codigoVoucher.trim() !== '' && canalId !== '' && fields.length > 0
+
+  const aplicarVoucher = async () => {
+    if (!cliente || !podeAplicarVoucher) return
+    setAvisoVoucher(null)
+    try {
+      const resultado = await validarVoucher.mutateAsync({
+        codigo: codigoVoucher.trim(),
+        cliente_id: cliente.id,
+        loja_id: lojaId,
+        canal_id: canalId,
+        valor_compra: valorTotal,
+      })
+      if (resultado.aprovado) {
+        setVoucher({ ...resultado, valor_base: valorTotal, canal_id: canalId })
+        setMotivosRecusa([])
+      } else {
+        setVoucher(null)
+        setMotivosRecusa(resultado.motivos.map(mensagemDoMotivo))
+      }
+    } catch (error) {
+      showToast(getErrorMessage(error), 'error')
+    }
+  }
+
+  const removerVoucher = () => {
+    setVoucher(null)
+    setMotivosRecusa([])
+    setAvisoVoucher(null)
+    setCodigoVoucher('')
+  }
+
   const onSubmit = async (dados: NovaTransacaoFormValues) => {
+    if (codigoVoucher.trim() && !voucher) {
+      showToast('Aplique o voucher ou remova o código antes de finalizar a compra.', 'error')
+      return
+    }
     try {
       const venda = await registrarCompra.mutateAsync({
         cliente_id: dados.cliente_id,
         loja_id: dados.loja_id,
         canal_id: dados.canal_id,
-        voucher_codigo: dados.voucher_codigo?.trim() || null,
+        voucher_codigo: voucher?.codigo ?? null,
         itens: dados.itens,
       })
       setUltimaVenda(venda)
       showToast('Compra finalizada com sucesso.')
       reset(VALORES_VAZIOS)
+      removerVoucher()
     } catch (error) {
       showToast(getErrorMessage(error), 'error')
     }
@@ -164,13 +231,85 @@ export default function NovaTransacaoPage() {
         </div>
 
         <div>
-          <FieldLabel>Código do voucher (opcional)</FieldLabel>
-          <input
-            className={inputClass}
-            placeholder="Ex: VCH-001"
-            {...register('voucher_codigo')}
-          />
-          <FieldError message={errors.voucher_codigo?.message} />
+          <FieldLabel>Voucher (opcional)</FieldLabel>
+          <div className="flex gap-2">
+            <input
+              className={`${inputClass} font-mono uppercase disabled:bg-slate-50 disabled:text-slate-500`}
+              placeholder="Ex: VCH-001"
+              aria-label="Código do voucher"
+              value={codigoVoucher}
+              disabled={voucher !== null}
+              onChange={(e) => {
+                setCodigoVoucher(e.target.value)
+                setMotivosRecusa([])
+                setAvisoVoucher(null)
+              }}
+              onKeyDown={(e) => {
+                // Enter aplica o voucher em vez de enviar o formulário da venda.
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  void aplicarVoucher()
+                }
+              }}
+            />
+            {voucher ? (
+              <button
+                type="button"
+                onClick={removerVoucher}
+                className="flex-shrink-0 rounded-lg border border-red-200 px-4 text-sm font-semibold text-red-600 transition-all hover:bg-red-50"
+              >
+                Remover
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void aplicarVoucher()}
+                disabled={!podeAplicarVoucher || validarVoucher.isPending}
+                className="flex-shrink-0 rounded-lg bg-slate-800 px-4 text-sm font-semibold text-white transition-all hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {validarVoucher.isPending ? 'Validando…' : 'Aplicar'}
+              </button>
+            )}
+          </div>
+
+          {!voucher && codigoVoucher.trim() !== '' && !podeAplicarVoucher && (
+            <p className="mt-1 text-xs text-slate-500">
+              Selecione o canal e adicione ao menos um item para aplicar o voucher.
+            </p>
+          )}
+
+          {voucher && (
+            <div className="mt-3 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+              <CircleCheck className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <div>
+                <p className="font-semibold">
+                  Voucher {voucher.codigo} aplicado — {voucher.beneficio}
+                </p>
+                <p className="mt-0.5 text-green-700">
+                  {voucher.campanha_nome} · desconto de {formatCurrency(voucher.desconto)}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {motivosRecusa.length > 0 && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            >
+              <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <div>
+                <p className="font-semibold">Voucher não aplicado</p>
+                <ul className="mt-0.5 space-y-0.5 text-red-700">
+                  {motivosRecusa.map((motivo) => (
+                    <li key={motivo}>{motivo}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
+
+          {avisoVoucher && <p className="mt-2 text-xs text-amber-700">{avisoVoucher}</p>}
         </div>
 
         <div className="space-y-3">
@@ -240,8 +379,20 @@ export default function NovaTransacaoPage() {
 
         <div className="flex items-center justify-between border-t border-slate-100 pt-4">
           <div>
+            {voucher && (
+              <div className="mb-1 space-y-0.5 text-xs">
+                <p className="text-slate-500">
+                  Subtotal <span className="text-slate-700">{formatCurrency(valorTotal)}</span>
+                </p>
+                <p className="text-green-700">
+                  Desconto ({voucher.codigo}) <span>− {formatCurrency(voucher.desconto)}</span>
+                </p>
+              </div>
+            )}
             <p className="text-xs text-slate-500">Valor total</p>
-            <p className="text-lg font-bold text-slate-900">{formatCurrency(valorTotal)}</p>
+            <p className="text-lg font-bold text-slate-900">
+              {formatCurrency(voucher ? voucher.valor_final : valorTotal)}
+            </p>
           </div>
           <button
             type="submit"
@@ -259,7 +410,8 @@ export default function NovaTransacaoPage() {
           <p className="font-semibold">Última compra finalizada</p>
           <p className="mt-1">
             Transação <span className="font-mono">{ultimaVenda.id}</span> — {formatCurrency(ultimaVenda.valor_total)}
-            {ultimaVenda.voucher_id && ' — voucher aplicado'}
+            {ultimaVenda.voucher_id &&
+              ` — voucher aplicado (desconto de ${formatCurrency(ultimaVenda.desconto)})`}
           </p>
         </div>
       )}

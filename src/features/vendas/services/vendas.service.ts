@@ -1,3 +1,5 @@
+import { marcarVoucherComoUtilizado, validarVoucher } from '@/features/vouchers/services/vouchers.service'
+import { mensagemDoMotivo } from '@/features/vouchers/motivos'
 import type { RegistrarCompraDto, TransacaoCompra } from '../types'
 
 // MOCK: backend ainda não expõe nenhum endpoint do Serviço de Vendas (ver
@@ -17,22 +19,35 @@ function gerarId() {
 export async function registrarCompra(dados: RegistrarCompraDto): Promise<TransacaoCompra> {
   await aguardar()
 
-  // Simulação simplificada do MotorDeRegras (seção 5 do CONTEXTO_SISTEMA.md): até o cadastro
-  // real de Vouchers existir, só aceita códigos no padrão "VCH-000" já usado como exemplo nas
-  // telas de Aprovação/Vouchers do projeto.
-  if (dados.voucher_codigo && !/^VCH-\d+$/i.test(dados.voucher_codigo.trim())) {
-    throw new Error('Voucher inválido ou expirado para esta compra.')
+  const valorItens = dados.itens.reduce((total, item) => total + item.quantidade * item.valor_unitario, 0)
+  const id = gerarId()
+
+  // O voucher já foi validado no checkout, mas a venda valida de novo (como o backend fará): entre
+  // o "Aplicar" e o "Finalizar" ele pode ter sido usado em outra compra.
+  let voucherId: string | null = null
+  let desconto = 0
+  if (dados.voucher_codigo) {
+    const resultado = await validarVoucher({
+      codigo: dados.voucher_codigo,
+      cliente_id: dados.cliente_id,
+      loja_id: dados.loja_id,
+      canal_id: dados.canal_id,
+      valor_compra: valorItens,
+    })
+    if (!resultado.aprovado) throw new Error(mensagemDoMotivo(resultado.motivos[0]))
+    voucherId = resultado.voucher_id
+    desconto = resultado.desconto
+    marcarVoucherComoUtilizado(voucherId, id)
   }
 
-  const valorTotal = dados.itens.reduce((total, item) => total + item.quantidade * item.valor_unitario, 0)
-
   const nova: TransacaoCompra = {
-    id: gerarId(),
+    id,
     cliente_id: dados.cliente_id,
     loja_id: dados.loja_id,
     canal_id: dados.canal_id,
-    voucher_id: dados.voucher_codigo ? gerarId() : null,
-    valor_total: valorTotal,
+    voucher_id: voucherId,
+    valor_total: Math.round((valorItens - desconto) * 100) / 100,
+    desconto,
     data_transacao: new Date().toISOString(),
     itens: dados.itens,
   }
