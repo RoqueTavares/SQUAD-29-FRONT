@@ -1,20 +1,70 @@
-export interface Voucher {
-  id: string
-  campanha_id: string
-  cliente_id: string
-  codigo: string
-  // PENDENTE: valores possíveis de status ainda em definição pelo time
-  status: string
-  data_geracao: string
-  data_expiracao: string | null
+// Espelha o enum StatusVoucher do SQUAD-29-BACK (B23, branch `feat/b23-migrations-voucher-historico`).
+// A API serializa o nome do enum (JsonStringEnumConverter), por isso os valores vêm sem acento;
+// o texto exibido na tela fica em ROTULO_STATUS_VOUCHER.
+export const STATUS_VOUCHER = ['Disponivel', 'Utilizado', 'Expirado', 'Cancelado'] as const
+export type StatusVoucher = (typeof STATUS_VOUCHER)[number]
+
+export const ROTULO_STATUS_VOUCHER: Record<StatusVoucher, string> = {
+  Disponivel: 'Disponível',
+  Utilizado: 'Utilizado',
+  Expirado: 'Expirado',
+  Cancelado: 'Cancelado',
 }
 
+/** Linha da lista de vouchers (GET /vouchers). Datas em ISO 8601. */
+export interface VoucherListaItem {
+  id: string
+  codigo: string
+  status: StatusVoucher
+  campanha: { id: string; nome: string }
+  cliente: { id: string; nome: string; cpf: string }
+  data_geracao: string
+  data_fim_validade: string | null
+  data_utilizacao: string | null
+}
+
+/** Uma troca de status do voucher (Voucher_Historico). `status_anterior` é null na geração. */
 export interface VoucherHistorico {
   id: string
-  voucher_id: string
-  // PENDENTE: valores possíveis de status ainda em definição pelo time
-  status_anterior: string
-  status_novo: string
-  data_alteracao: string
-  usuario_id: string
+  status_anterior: StatusVoucher | null
+  status_novo: StatusVoucher
+  data_evento: string
+  /** Origem da alteração (ex.: Sistema, Administrador, API), como no backend. */
+  origem: string
+  usuario_nome: string | null
+  observacao: string | null
 }
+
+/** Detalhe do voucher (GET /vouchers/{id}). */
+export interface VoucherDetalhe extends VoucherListaItem {
+  /** Texto já formatado do benefício da campanha, ex.: "20% OFF". */
+  beneficio: string
+  historico: VoucherHistorico[]
+}
+
+/** Corpo de POST /vouchers/validar, enviado pelo checkout ao clicar em "Aplicar". */
+export interface ValidarVoucherDto {
+  codigo: string
+  cliente_id: string
+  loja_id: string
+  canal_id: string
+  valor_compra: number
+}
+
+/** Mesmo formato dos motivos do ValidadorRestricoes do backend: `{ codigo, mensagem }`. */
+export interface MotivoRecusa {
+  codigo: string
+  mensagem: string
+}
+
+export type ResultadoValidacaoVoucher =
+  | {
+      aprovado: true
+      voucher_id: string
+      codigo: string
+      campanha_nome: string
+      beneficio: string
+      desconto: number
+      valor_final: number
+    }
+  | { aprovado: false; motivos: MotivoRecusa[] }

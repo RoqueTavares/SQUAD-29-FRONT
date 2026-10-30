@@ -10,6 +10,7 @@ import DetalhesCampanhaPage from '@/features/campanhas/pages/DetalhesCampanhaPag
 import AprovacaoPage from '@/features/aprovacao/pages/AprovacaoPage'
 import DetalheSolicitacaoPage from '@/features/aprovacao/pages/DetalheSolicitacaoPage'
 import VouchersPage from '@/features/vouchers/pages/VouchersPage'
+import VoucherDetalhePage from '@/features/vouchers/pages/VoucherDetalhePage'
 import MeusVouchersPage from '@/features/vouchers/pages/MeusVouchersPage'
 import NovaTransacaoPage from '@/features/vendas/pages/NovaTransacaoPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
@@ -23,6 +24,7 @@ import type { Breadcrumb } from './breadcrumb'
 const trilha = (...itens: Breadcrumb[]) => ({ breadcrumb: itens })
 const CAMPANHAS: Breadcrumb = { label: 'Campanhas', to: '/campanhas' }
 const APROVACAO: Breadcrumb = { label: 'Fila de Aprovação', to: '/aprovacao' }
+const VOUCHERS: Breadcrumb = { label: 'Vouchers', to: '/vouchers' }
 const CADASTROS: Breadcrumb = { label: 'Cadastros' }
 
 export const router = createBrowserRouter([
@@ -75,7 +77,12 @@ export const router = createBrowserRouter([
             loader: exigirPapel('gestor'),
             handle: trilha(APROVACAO, { label: 'Solicitação' }),
           },
-          { path: 'vouchers', element: <VouchersPage />, handle: trilha({ label: 'Vouchers' }) },
+          { path: 'vouchers', element: <VouchersPage />, handle: trilha(VOUCHERS) },
+          {
+            path: 'vouchers/:id',
+            element: <VoucherDetalhePage />,
+            handle: trilha(VOUCHERS, { label: 'Detalhe' }),
+          },
           {
             path: 'vendas/nova',
             element: <NovaTransacaoPage />,
