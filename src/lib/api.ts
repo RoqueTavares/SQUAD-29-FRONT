@@ -1,9 +1,11 @@
 import axios from 'axios'
+import { isServiceUnavailableError } from '@/lib/api-error'
 import { avisarSessaoExpirada } from '@/lib/sessao'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api',
   headers: { 'Content-Type': 'application/json' },
+  timeout: 15000,
 })
 
 api.interceptors.request.use((config) => {
@@ -18,6 +20,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('token')
       avisarSessaoExpirada()
+    }
+    if (isServiceUnavailableError(error) && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('app:service-unavailable'))
     }
     return Promise.reject(error)
   }

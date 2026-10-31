@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Pencil, Plus, Radio, Search, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
 import { useSortable } from '@/hooks/useSortable'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { FilterBar } from '@/components/common/FilterBar'
 import { SortableHeader } from '@/components/common/SortableHeader'
+import { ScreenState } from '@/components/common/ScreenState'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
@@ -17,7 +18,7 @@ const PAGE_SIZE = 5
 type ColunaOrdenavel = 'nome' | 'status' | 'criado_em'
 
 export default function CanaisPage() {
-  const { data: canais = [], isLoading, isError, error } = useCanais()
+  const { data: canais = [], isLoading, isFetching, isError, error, refetch } = useCanais()
   const removerCanal = useRemoverCanal()
   const { showToast } = useToast()
 
@@ -94,7 +95,7 @@ export default function CanaisPage() {
       <div className="flex items-start justify-between gap-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Canais</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-400">
             Cadastre os canais de venda em que as campanhas podem ser utilizadas.
           </p>
         </div>
@@ -122,14 +123,14 @@ export default function CanaisPage() {
               setBusca(e.target.value)
               setPage(1)
             }}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
 
         <select
           value={statusRascunho}
           onChange={(e) => setStatusRascunho(e.target.value)}
-          className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         >
           <option value="">Todos os status</option>
           {STATUS_CANAL_SUGERIDOS.map((status) => (
@@ -144,14 +145,14 @@ export default function CanaisPage() {
             type="date"
             value={deRascunho}
             onChange={(e) => setDeRascunho(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
           <span className="text-sm text-slate-400">→</span>
           <input
             type="date"
             value={ateRascunho}
             onChange={(e) => setAteRascunho(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
       </FilterBar>
@@ -159,7 +160,7 @@ export default function CanaisPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-800">Canais cadastrados</h2>
+            <h2 className="text-sm font-semibold text-slate-900">Canais cadastrados</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               {filtrados.length} {filtrados.length === 1 ? 'canal encontrado' : 'canais encontrados'}
             </p>
@@ -167,21 +168,24 @@ export default function CanaisPage() {
         </div>
 
         {isLoading ? (
-          <div className="px-6 py-16 text-center text-sm text-slate-400">Carregando canais…</div>
+          <ScreenState type="loading" title="Carregando canais…" />
         ) : isError ? (
-          <div className="px-6 py-16 text-center text-sm text-red-500">
-            {getErrorMessage(error, 'Não foi possível carregar os canais.')}
-          </div>
+          <ScreenState
+            type="error"
+            title="Não foi possível carregar os canais"
+            description={getErrorMessage(error)}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
         ) : pageData.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <Radio size={36} className="mx-auto mb-3 text-slate-300" />
-            <p className="text-sm font-medium text-slate-400">Nenhum canal encontrado</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Tente ajustar os filtros ou cadastrar um novo canal.
-            </p>
-          </div>
+          <ScreenState
+            type="empty"
+            title="Nenhum canal encontrado"
+            description="Tente ajustar os filtros ou cadastrar um novo canal."
+          />
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <SortableHeader
@@ -205,7 +209,7 @@ export default function CanaisPage() {
                   direction={direction}
                   onSort={toggleSort}
                 />
-                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Ações
                 </th>
               </tr>
@@ -213,13 +217,13 @@ export default function CanaisPage() {
             <tbody>
               {pageData.map((canal) => (
                 <tr key={canal.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-800">{canal.nome}</td>
+                  <td className="px-6 py-4 text-sm font-semibold text-slate-900">{canal.nome}</td>
                   <td className="px-4 py-4">
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
                         canal.status === 'Ativo'
                           ? 'border-green-200 bg-green-50 text-green-700'
-                          : 'border-slate-200 bg-slate-100 text-slate-500'
+                          : 'border-slate-200 bg-slate-100 text-slate-400'
                       }`}
                     >
                       <span
@@ -228,13 +232,13 @@ export default function CanaisPage() {
                       {canal.status}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(canal.criado_em)}</td>
+                  <td className="px-4 py-4 text-sm text-slate-900">{formatDate(canal.criado_em)}</td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => abrirEdicao(canal)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-900 transition-all hover:border-blue-200 hover:text-blue-600"
                       >
                         <Pencil size={13} />
                         Editar
@@ -242,7 +246,7 @@ export default function CanaisPage() {
                       <button
                         type="button"
                         onClick={() => setCanalParaRemover(canal)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-red-200 hover:text-red-600"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-900 transition-all hover:border-red-200 hover:text-red-600"
                       >
                         <Trash2 size={13} />
                         Remover
@@ -253,18 +257,19 @@ export default function CanaisPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-6 py-4">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Página {page} de {totalPages}
             </p>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ‹
               </button>
@@ -273,7 +278,7 @@ export default function CanaisPage() {
                   key={p}
                   onClick={() => setPage(p)}
                   className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                    p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'
+                    p === page ? 'bg-blue-600 text-white' : 'text-slate-900 hover:bg-slate-200'
                   }`}
                 >
                   {p}
@@ -282,7 +287,7 @@ export default function CanaisPage() {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ›
               </button>

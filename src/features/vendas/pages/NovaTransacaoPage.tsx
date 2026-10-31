@@ -7,11 +7,16 @@ import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatCurrency } from '@/lib/utils'
 import { formatarCpf } from '@/lib/cpf'
+import { useAppContext } from '@/context/AppContext'
 import { useClienteIdentificado } from '@/context/ClienteIdentificadoContext'
 import { useCanais, useLojas } from '@/hooks/useCadastros'
 import { ProdutoAutocomplete } from '@/features/produtos/components/ProdutoAutocomplete'
 import { useRegistrarCompra } from '../hooks/useVendas'
-import { novaTransacaoFormSchema, type NovaTransacaoFormValues } from '../types'
+import {
+  novaTransacaoFormSchema,
+  type NovaTransacaoFormInput,
+  type NovaTransacaoFormValues,
+} from '../types'
 import type { TransacaoCompra } from '../types'
 
 const VALORES_VAZIOS: NovaTransacaoFormValues = {
@@ -27,6 +32,7 @@ export default function NovaTransacaoPage() {
   const { data: lojas = [] } = useLojas()
   const { data: canais = [] } = useCanais()
   const registrarCompra = useRegistrarCompra()
+  const { vouchers, atualizarVoucher } = useAppContext()
   const { cliente, abrirModal } = useClienteIdentificado()
   const [ultimaVenda, setUltimaVenda] = useState<TransacaoCompra | null>(null)
 
@@ -37,7 +43,7 @@ export default function NovaTransacaoPage() {
     reset,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<NovaTransacaoFormValues>({
+  } = useForm<NovaTransacaoFormInput, unknown, NovaTransacaoFormValues>({
     resolver: zodResolver(novaTransacaoFormSchema),
     defaultValues: VALORES_VAZIOS,
   })
@@ -62,14 +68,25 @@ export default function NovaTransacaoPage() {
   const canaisAtivos = canais.filter((canal) => canal.status === 'Ativo')
 
   const onSubmit = async (dados: NovaTransacaoFormValues) => {
+    const codigoVoucher = dados.voucher_codigo?.trim() || null
+    const voucherExistente = codigoVoucher
+      ? vouchers.find((voucher) => voucher.codigo.toLowerCase() === codigoVoucher.toLowerCase())
+      : undefined
+
+    if (voucherExistente && voucherExistente.status !== 'Disponível') {
+      showToast('Este voucher não está disponível para utilização.', 'error')
+      return
+    }
+
     try {
       const venda = await registrarCompra.mutateAsync({
         cliente_id: dados.cliente_id,
         loja_id: dados.loja_id,
         canal_id: dados.canal_id,
-        voucher_codigo: dados.voucher_codigo?.trim() || null,
+        voucher_codigo: codigoVoucher,
         itens: dados.itens,
       })
+      if (voucherExistente) atualizarVoucher(voucherExistente.id, { status: 'Utilizado' })
       setUltimaVenda(venda)
       showToast('Compra finalizada com sucesso.')
       reset(VALORES_VAZIOS)
@@ -105,7 +122,7 @@ export default function NovaTransacaoPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Nova Venda</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-400">
           Registre uma transação de compra, validando o voucher informado (quando houver).
         </p>
       </div>
@@ -202,7 +219,7 @@ export default function NovaTransacaoPage() {
                   key={field.id}
                   className="grid grid-cols-1 items-center gap-3 rounded-xl border border-slate-200 p-3 md:grid-cols-[1fr_auto_auto_auto]"
                 >
-                  <p className="truncate text-sm font-medium text-slate-800">{itensAtuais[index]?.descricao}</p>
+                  <p className="truncate text-sm font-medium text-slate-900">{itensAtuais[index]?.descricao}</p>
                   <div className="w-24">
                     <input
                       type="number"
@@ -240,7 +257,7 @@ export default function NovaTransacaoPage() {
 
         <div className="flex items-center justify-between border-t border-slate-100 pt-4">
           <div>
-            <p className="text-xs text-slate-500">Valor total</p>
+            <p className="text-xs text-slate-400">Valor total</p>
             <p className="text-lg font-bold text-slate-900">{formatCurrency(valorTotal)}</p>
           </div>
           <button

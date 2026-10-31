@@ -34,7 +34,7 @@ let campanhas: CampanhaDetalhe[] = [
     data_fim: '2026-02-28',
     status: 'Rascunho',
     beneficio: 'Frete grátis',
-    vouchers_total: 240,
+    vouchers_total: 0,
     vouchers_usados: 0,
   },
   {
@@ -44,7 +44,7 @@ let campanhas: CampanhaDetalhe[] = [
     data_fim: '2026-11-30',
     status: 'Aguardando análise',
     beneficio: '30% OFF',
-    vouchers_total: 2000,
+    vouchers_total: 0,
     vouchers_usados: 0,
   },
   {
@@ -74,7 +74,7 @@ let campanhas: CampanhaDetalhe[] = [
     data_fim: '2026-12-02',
     status: 'Ativa',
     beneficio: 'R$ 80 OFF',
-    vouchers_total: 1000,
+    vouchers_total: 0,
     vouchers_usados: 0,
   },
 ]

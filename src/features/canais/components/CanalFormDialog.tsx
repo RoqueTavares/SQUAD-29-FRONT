@@ -77,7 +77,7 @@ export function CanalFormDialog({ open, onClose, canal }: CanalFormDialogProps) 
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
           >
             Cancelar
           </button>

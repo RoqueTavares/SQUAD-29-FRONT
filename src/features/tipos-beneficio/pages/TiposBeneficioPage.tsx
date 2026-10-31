@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Gift, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
 import { useSortable } from '@/hooks/useSortable'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { FilterBar } from '@/components/common/FilterBar'
 import { SortableHeader } from '@/components/common/SortableHeader'
+import { ScreenState } from '@/components/common/ScreenState'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
@@ -17,7 +18,7 @@ const PAGE_SIZE = 5
 type ColunaOrdenavel = 'nome' | 'ativo' | 'criado_em'
 
 export default function TiposBeneficioPage() {
-  const { data: tiposBeneficio = [], isLoading, isError, error } = useTiposBeneficio()
+  const { data: tiposBeneficio = [], isLoading, isFetching, isError, error, refetch } = useTiposBeneficio()
   const removerTipoBeneficio = useRemoverTipoBeneficio()
   const { showToast } = useToast()
 
@@ -89,7 +90,7 @@ export default function TiposBeneficioPage() {
       <div className="flex items-start justify-between gap-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tipos de Benefício</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-400">
             Cadastre os tipos de benefício disponíveis para as campanhas.
           </p>
         </div>
@@ -117,14 +118,14 @@ export default function TiposBeneficioPage() {
               setBusca(e.target.value)
               setPage(1)
             }}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
 
         <select
           value={statusRascunho}
           onChange={(e) => setStatusRascunho(e.target.value)}
-          className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         >
           <option value="">Todos os status</option>
           <option value="ativo">Ativo</option>
@@ -135,7 +136,7 @@ export default function TiposBeneficioPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-800">Tipos cadastrados</h2>
+            <h2 className="text-sm font-semibold text-slate-900">Tipos cadastrados</h2>
             <p className="mt-0.5 text-xs text-slate-400">
               {filtrados.length} {filtrados.length === 1 ? 'tipo encontrado' : 'tipos encontrados'}
             </p>
@@ -143,23 +144,24 @@ export default function TiposBeneficioPage() {
         </div>
 
         {isLoading ? (
-          <div className="px-6 py-16 text-center text-sm text-slate-400">
-            Carregando tipos de benefício…
-          </div>
+          <ScreenState type="loading" title="Carregando tipos de benefício…" />
         ) : isError ? (
-          <div className="px-6 py-16 text-center text-sm text-red-500">
-            {getErrorMessage(error, 'Não foi possível carregar os tipos de benefício.')}
-          </div>
+          <ScreenState
+            type="error"
+            title="Não foi possível carregar os tipos de benefício"
+            description={getErrorMessage(error)}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
         ) : pageData.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <Gift size={36} className="mx-auto mb-3 text-slate-300" />
-            <p className="text-sm font-medium text-slate-400">Nenhum tipo de benefício encontrado</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Tente ajustar os filtros ou cadastrar um novo tipo.
-            </p>
-          </div>
+          <ScreenState
+            type="empty"
+            title="Nenhum tipo de benefício encontrado"
+            description="Tente ajustar os filtros ou cadastrar um novo tipo."
+          />
         ) : (
-          <table className="w-full">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <SortableHeader
@@ -169,10 +171,10 @@ export default function TiposBeneficioPage() {
                   direction={direction}
                   onSort={toggleSort}
                 />
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Código
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Descrição
                 </th>
                 <SortableHeader
@@ -189,7 +191,7 @@ export default function TiposBeneficioPage() {
                   direction={direction}
                   onSort={toggleSort}
                 />
-                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Ações
                 </th>
               </tr>
@@ -197,32 +199,32 @@ export default function TiposBeneficioPage() {
             <tbody>
               {pageData.map((tipo) => (
                 <tr key={tipo.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-800">{tipo.nome}</td>
+                  <td className="px-6 py-4 text-sm font-semibold text-slate-900">{tipo.nome}</td>
                   <td className="px-4 py-4">
                     <span className="inline-flex items-center rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-mono font-semibold text-blue-700">
                       {tipo.codigo}
                     </span>
                   </td>
-                  <td className="max-w-sm px-4 py-4 text-sm text-slate-600">{tipo.descricao ?? '—'}</td>
+                  <td className="max-w-sm px-4 py-4 text-sm text-slate-900">{tipo.descricao ?? '—'}</td>
                   <td className="px-4 py-4">
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
                         tipo.ativo
                           ? 'border-green-200 bg-green-50 text-green-700'
-                          : 'border-slate-200 bg-slate-100 text-slate-500'
+                          : 'border-slate-200 bg-slate-100 text-slate-400'
                       }`}
                     >
                       <span className={`h-1.5 w-1.5 rounded-full ${tipo.ativo ? 'bg-green-500' : 'bg-slate-400'}`} />
                       {tipo.ativo ? 'Ativo' : 'Inativo'}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(tipo.criado_em)}</td>
+                  <td className="px-4 py-4 text-sm text-slate-900">{formatDate(tipo.criado_em)}</td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => abrirEdicao(tipo)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-900 transition-all hover:border-blue-200 hover:text-blue-600"
                       >
                         <Pencil size={13} />
                         Editar
@@ -230,7 +232,7 @@ export default function TiposBeneficioPage() {
                       <button
                         type="button"
                         onClick={() => setTipoParaRemover(tipo)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-red-200 hover:text-red-600"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-900 transition-all hover:border-red-200 hover:text-red-600"
                       >
                         <Trash2 size={13} />
                         Remover
@@ -241,18 +243,19 @@ export default function TiposBeneficioPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-6 py-4">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Página {page} de {totalPages}
             </p>
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ‹
               </button>
@@ -261,7 +264,7 @@ export default function TiposBeneficioPage() {
                   key={p}
                   onClick={() => setPage(p)}
                   className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                    p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'
+                    p === page ? 'bg-blue-600 text-white' : 'text-slate-900 hover:bg-slate-200'
                   }`}
                 >
                   {p}
@@ -270,7 +273,7 @@ export default function TiposBeneficioPage() {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ›
               </button>

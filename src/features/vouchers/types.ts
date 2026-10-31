@@ -2,6 +2,8 @@ export interface Voucher {
   id: string
   campanha_id: string
   cliente_id: string
+  cliente_nome?: string
+  campanha_nome?: string
   codigo: string
   // PENDENTE: valores possíveis de status ainda em definição pelo time
   status: string

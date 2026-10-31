@@ -91,6 +91,13 @@ export interface CampanhaDetalhe {
   vouchers_usados: number
 }
 
+export interface DesempenhoCampanha {
+  vouchers_gerados: number
+  vouchers_utilizados: number
+  vouchers_expirados: number
+  clientes_contemplados: number
+}
+
 /**
  * F14: restrições de uso da campanha (RestricaoCampanha + Campanha_Canal, SQUAD-29-BACK).
  * Campos `null`/vazio significam "não configurado" — e bloqueiam a aprovação da solicitação
@@ -112,9 +119,9 @@ export interface RestricaoCampanha {
 
 export const restricaoFormSchema = z
   .object({
-    valor_minimo: z.coerce.number().min(0, 'O valor mínimo deve ser maior ou igual a zero.'),
+    valor_minimo: z.coerce.number<number>().min(0, 'O valor mínimo deve ser maior ou igual a zero.'),
     limite_uso_cliente: z.coerce
-      .number()
+      .number<number>()
       .int('Informe um número inteiro.')
       .min(1, 'O limite de uso por cliente deve ser maior ou igual a 1.'),
     data_inicio_validade: z.string().min(1, 'Informe o início da validade.'),
@@ -127,3 +134,4 @@ export const restricaoFormSchema = z
   })
 
 export type RestricaoFormValues = z.infer<typeof restricaoFormSchema>
+export type RestricaoFormInput = z.input<typeof restricaoFormSchema>

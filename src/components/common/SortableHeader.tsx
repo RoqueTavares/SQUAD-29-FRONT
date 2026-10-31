@@ -23,15 +23,15 @@ export function SortableHeader<K extends string>({
 
   return (
     <th
-      className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 ${
+      className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-400 ${
         align === 'right' ? 'text-right' : 'text-left'
       }`}
     >
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        className={`inline-flex items-center gap-1 transition-colors hover:text-slate-700 ${
-          isActive ? 'text-slate-700' : ''
+        className={`inline-flex items-center gap-1 transition-colors hover:text-slate-900 ${
+          isActive ? 'text-slate-900' : ''
         }`}
       >
         {label}

@@ -16,12 +16,12 @@ export function DecisaoInfo({ status, analise }: DecisaoInfoProps) {
   return (
     <div className="space-y-3">
       <div className="flex items-start gap-4 py-1">
-        <p className="w-48 flex-shrink-0 text-sm text-slate-500">Analisada por</p>
-        <p className="text-sm font-medium text-slate-800">{analise.gestor_nome}</p>
+        <p className="w-48 flex-shrink-0 text-sm text-slate-400">Analisada por</p>
+        <p className="text-sm font-medium text-slate-900">{analise.gestor_nome}</p>
       </div>
       <div className="flex items-start gap-4 py-1">
-        <p className="w-48 flex-shrink-0 text-sm text-slate-500">Data da decisão</p>
-        <p className="text-sm font-medium text-slate-800">{formatDateTime(analise.data_decisao)}</p>
+        <p className="w-48 flex-shrink-0 text-sm text-slate-400">Data da decisão</p>
+        <p className="text-sm font-medium text-slate-900">{formatDateTime(analise.data_decisao)}</p>
       </div>
       {status === 'Rejeitada' && (
         <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3">
