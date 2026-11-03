@@ -42,6 +42,17 @@ export interface VoucherDetalhe extends VoucherListaItem {
   historico: VoucherHistorico[]
 }
 
+/** Voucher que o cliente ganhou por uma compra (resultado da venda, F20). */
+export interface VoucherGerado {
+  id: string
+  codigo: string
+  status: StatusVoucher
+  campanha_nome: string
+  /** Texto já formatado do benefício da campanha, ex.: "20% OFF". */
+  beneficio: string
+  data_fim_validade: string | null
+}
+
 /** Corpo de POST /vouchers/validar, enviado pelo checkout ao clicar em "Aplicar". */
 export interface ValidarVoucherDto {
   codigo: string

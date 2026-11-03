@@ -6,6 +6,7 @@ import type {
   StatusVoucher,
   ValidarVoucherDto,
   VoucherDetalhe,
+  VoucherGerado,
   VoucherHistorico,
   VoucherListaItem,
 } from '../types'
@@ -338,6 +339,41 @@ export async function validarVoucher(dados: ValidarVoucherDto): Promise<Resultad
     beneficio: campanha.beneficio,
     desconto,
     valor_final: Math.round((dados.valor_compra - desconto) * 100) / 100,
+  }
+}
+
+/**
+ * Simula a geração de voucher por compra elegível (motor de regras do backend). Usado só pelo mock
+ * de vendas.service.ts: o voucher entra na lista e já pode ser usado em outra compra.
+ */
+export function gerarVoucherDaCompra(
+  cliente: { id: string; nome: string; cpf: string },
+  campanhaId: string,
+  validade: string
+): VoucherGerado {
+  // Cliente cadastrado na hora não está na lista fixa: sem isso, a tela de Vouchers quebraria.
+  CLIENTES[cliente.id] = { nome: cliente.nome, cpf: cliente.cpf }
+  const agora = new Date().toISOString()
+  const numero = vouchers.length + 1
+  const novo: VoucherMock = {
+    id: String(numero),
+    codigo: `VCH-${String(numero).padStart(3, '0')}`,
+    status: 'Disponivel',
+    campanha_id: campanhaId,
+    cliente_id: cliente.id,
+    data_geracao: agora,
+    data_fim_validade: validade,
+    data_utilizacao: null,
+    historico: [evento(`${numero}-1`, null, 'Disponivel', agora)],
+  }
+  vouchers = [...vouchers, novo]
+  return {
+    id: novo.id,
+    codigo: novo.codigo,
+    status: novo.status,
+    campanha_nome: CAMPANHAS[campanhaId].nome,
+    beneficio: CAMPANHAS[campanhaId].beneficio,
+    data_fim_validade: validade,
   }
 }
 

@@ -5,9 +5,11 @@ export function useRegistrarCompra() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: registrarCompra,
-    // A compra com voucher muda o status dele para Utilizado — a consulta de vouchers recarrega.
+    // A compra pode usar um voucher (vira Utilizado) ou gerar um novo: a consulta de vouchers recarrega.
     onSuccess: (venda) => {
-      if (venda.voucher_id) return queryClient.invalidateQueries({ queryKey: ['vouchers'] })
+      if (venda.voucher?.aceito || venda.vouchers_gerados.length > 0) {
+        return queryClient.invalidateQueries({ queryKey: ['vouchers'] })
+      }
     },
   })
 }
