@@ -923,22 +923,11 @@ function Step5({ form }: { form: FormData }) {
         <ReviewRow label="Benefício" value={form.beneficioCampanha} />
       </ReviewSection>
 
-<<<<<<< HEAD
       <ReviewSection title="Bandeira e lojas">
         <ReviewRow label="Bandeira" value={nomeBandeira} />
         <ReviewRow label="Lojas participantes" value={nomesLojas.length ? nomesLojas.join(', ') : ''} />
       </ReviewSection>
 
-      <ReviewSection title="Mecânica e regras">
-        <ReviewRow label="Tipo de mecânica" value={mecanicaLabels[form.tipoMecanica]} />
-        <ReviewRow label="Combinação" value={form.combinacaoRegras === 'todas' ? 'Todas as condições' : 'Pelo menos uma condição'} />
-        {form.regras.map((r, i) => (
-          <ReviewRow key={i} label={`Regra ${i + 1}`} value={getRuleSummary(form.tipoMecanica, r)} />
-        ))}
-      </ReviewSection>
-
-=======
->>>>>>> origin/developer
       <ReviewSection title="Benefício">
         <ReviewRow label="Tipo" value={beneficioLabels[form.tipoBeneficio]} />
         {form.tipoBeneficio !== 'frete_gratis' && (
