@@ -17,6 +17,7 @@ import {
 import { verificarPendencias } from '@/features/aprovacao/pendencias'
 import { StatusSolicitacaoBadge } from '@/features/aprovacao/status'
 import type { SolicitacaoListaItem } from '@/features/aprovacao/types'
+import { useBandeiras, useLojas } from '@/hooks/useCadastros'
 
 type StepId = 1 | 2 | 3 | 4 | 5
 
@@ -32,6 +33,9 @@ interface FormData {
   dataInicio: string
   dataTermino: string
   beneficioCampanha: string
+  // F22: bandeira (grupo de lojas) e lojas em que a campanha é válida
+  grupoLojasId: string
+  lojaIds: string[]
   // Step 2
   tipoMecanica: '' | 'valor_minimo' | 'produto_especifico' | 'categoria'
   regras: Regra[]
@@ -54,6 +58,8 @@ const initialForm: FormData = {
   dataInicio: '',
   dataTermino: '',
   beneficioCampanha: '',
+  grupoLojasId: '',
+  lojaIds: [],
   tipoMecanica: '',
   regras: [{ operador: 'gte', valor: '100,00' }],
   combinacaoRegras: 'todas',
@@ -162,6 +168,17 @@ function RadioCard({
 }
 
 function Step1({ form, setForm }: { form: FormData; setForm: React.Dispatch<React.SetStateAction<FormData>> }) {
+  const { data: bandeiras = [] } = useBandeiras()
+  const { data: lojas = [] } = useLojas()
+  const lojasDaBandeira = lojas.filter((loja) => loja.grupo_lojas_id === form.grupoLojasId)
+
+  const toggleLoja = (lojaId: string) => {
+    setForm((f) => ({
+      ...f,
+      lojaIds: f.lojaIds.includes(lojaId) ? f.lojaIds.filter((id) => id !== lojaId) : [...f.lojaIds, lojaId],
+    }))
+  }
+
   return (
     <div className="space-y-5">
       <SectionTitle>Informações básicas da campanha</SectionTitle>
@@ -209,6 +226,54 @@ function Step1({ form, setForm }: { form: FormData; setForm: React.Dispatch<Reac
         />
         <p className="mt-1.5 text-xs text-slate-500">Aparece na listagem de campanhas para gestores.</p>
       </div>
+      <div>
+        <Label>Bandeira</Label>
+        <div className="relative">
+          <select
+            value={form.grupoLojasId}
+            onChange={(e) => setForm((f) => ({ ...f, grupoLojasId: e.target.value, lojaIds: [] }))}
+            className="w-full appearance-none cursor-pointer px-3 py-2.5 text-sm text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all"
+          >
+            <option value="">Selecione uma bandeira</option>
+            {bandeiras.map((bandeira) => (
+              <option key={bandeira.id} value={bandeira.id}>
+                {bandeira.nome}
+              </option>
+            ))}
+          </select>
+        </div>
+        <p className="mt-1.5 text-xs text-slate-500">Define o grupo de lojas em que a campanha pode ser usada.</p>
+      </div>
+      {form.grupoLojasId && (
+        <div>
+          <Label>Lojas participantes</Label>
+          <div className="flex flex-wrap gap-2 mt-1">
+            {lojasDaBandeira.length === 0 ? (
+              <p className="text-sm text-slate-400">Nenhuma loja cadastrada para esta bandeira.</p>
+            ) : (
+              lojasDaBandeira.map((loja) => {
+                const active = form.lojaIds.includes(loja.id)
+                return (
+                  <button
+                    key={loja.id}
+                    type="button"
+                    onClick={() => toggleLoja(loja.id)}
+                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition-all border ${
+                      active
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-600'
+                    }`}
+                  >
+                    {active && <IconCheck />}
+                    {loja.nome}
+                  </button>
+                )
+              })
+            )}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Selecione as lojas desta bandeira participantes da campanha.</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -695,6 +760,11 @@ const mecanicaLabels: Record<string, string> = { valor_minimo: 'Valor mínimo de
 const beneficioLabels = { percentual: 'Percentual (%)', valor_fixo: 'Valor fixo (R$)', frete_gratis: 'Frete grátis' }
 
 function Step5({ form }: { form: FormData }) {
+  const { data: bandeiras = [] } = useBandeiras()
+  const { data: lojas = [] } = useLojas()
+  const nomeBandeira = bandeiras.find((bandeira) => bandeira.id === form.grupoLojasId)?.nome ?? ''
+  const nomesLojas = lojas.filter((loja) => form.lojaIds.includes(loja.id)).map((loja) => loja.nome)
+
   return (
     <div className="space-y-4">
       <SectionTitle>Revisão da campanha</SectionTitle>
@@ -706,6 +776,11 @@ function Step5({ form }: { form: FormData }) {
         <ReviewRow label="Data de início" value={form.dataInicio} />
         <ReviewRow label="Data de término" value={form.dataTermino} />
         <ReviewRow label="Benefício" value={form.beneficioCampanha} />
+      </ReviewSection>
+
+      <ReviewSection title="Bandeira e lojas">
+        <ReviewRow label="Bandeira" value={nomeBandeira} />
+        <ReviewRow label="Lojas participantes" value={nomesLojas.length ? nomesLojas.join(', ') : ''} />
       </ReviewSection>
 
       <ReviewSection title="Mecânica e regras">
@@ -1592,6 +1667,8 @@ export function NovaCampanhaDashboardPage() {
       vouchersUsados: 0,
       vouchersTotal: parseInt(form.limiteVouchers) || 0,
       status: 'aguardando' as const,
+      grupoLojasId: form.grupoLojasId,
+      lojaIds: form.lojaIds,
     }
 
     adicionarCampanha(novaCampanha)

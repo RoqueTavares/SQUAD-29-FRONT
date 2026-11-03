@@ -14,6 +14,13 @@ import type {
   CriarTipoBeneficioDto,
   TipoBeneficio,
 } from '@/features/tipos-beneficio/types'
+import {
+  atualizarBandeira,
+  criarBandeira,
+  listarBandeiras,
+  removerBandeira,
+} from '@/features/bandeiras/services/bandeiras.service'
+import type { AtualizarBandeiraDto, Bandeira, CriarBandeiraDto } from '@/features/bandeiras/types'
 
 // Hooks de CRUD (TanStack Query) de Lojas, Canais e Tipos de Benefício — unificados num só
 // arquivo porque as três telas usam exatamente o mesmo padrão (listar/criar/atualizar/remover
@@ -98,3 +105,14 @@ export const useTiposBeneficio = tiposBeneficioHooks.useListar
 export const useCriarTipoBeneficio = tiposBeneficioHooks.useCriar
 export const useAtualizarTipoBeneficio = tiposBeneficioHooks.useAtualizar
 export const useRemoverTipoBeneficio = tiposBeneficioHooks.useRemover
+
+const bandeirasHooks = createCrudHooks<Bandeira, CriarBandeiraDto, AtualizarBandeiraDto>('bandeiras', {
+  listar: listarBandeiras,
+  criar: criarBandeira,
+  atualizar: atualizarBandeira,
+  remover: removerBandeira,
+})
+export const useBandeiras = bandeirasHooks.useListar
+export const useCriarBandeira = bandeirasHooks.useCriar
+export const useAtualizarBandeira = bandeirasHooks.useAtualizar
+export const useRemoverBandeira = bandeirasHooks.useRemover

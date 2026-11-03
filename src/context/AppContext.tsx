@@ -11,6 +11,9 @@ interface Campanha {
   vouchersUsados: number
   vouchersTotal: number
   status: CampanhaStatus
+  // F22: bandeira (grupo de lojas) e lojas participantes, informadas no formulário (F08)
+  grupoLojasId?: string
+  lojaIds?: string[]
 }
 
 interface Solicitacao {

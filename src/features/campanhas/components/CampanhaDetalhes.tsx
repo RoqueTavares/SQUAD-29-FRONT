@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, Pencil, Power, PowerOff, Ticket, TrendingUp, Users } from 'lucide-react'
+import { ArrowLeft, Calendar, Flag, Pencil, Power, PowerOff, Store, Ticket, TrendingUp, Users } from 'lucide-react'
 import { useToast } from '@/components/common/ToastProvider'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { formatDateOnly } from '@/lib/utils'
+import { useBandeiras, useLojas } from '@/hooks/useCadastros'
 import { DecisaoInfo } from '@/features/aprovacao/components/DecisaoInfo'
 import { useSolicitacoes } from '@/features/aprovacao/hooks/useSolicitacoes'
 import { StatusSolicitacaoBadge } from '@/features/aprovacao/status'
@@ -46,6 +47,8 @@ export default function CampanhaDetalhes() {
   const { id = '' } = useParams<{ id: string }>()
   const { data: campanha, isLoading } = useCampanha(id)
   const { data: solicitacoes = [] } = useSolicitacoes()
+  const { data: bandeiras = [] } = useBandeiras()
+  const { data: lojas = [] } = useLojas()
   const alterarStatus = useAlterarStatusCampanha(id)
   const { showToast } = useToast()
   const [confirmacaoStatus, setConfirmacaoStatus] = useState<'Ativa' | 'Inativa' | null>(null)
@@ -83,6 +86,8 @@ export default function CampanhaDetalhes() {
   }
 
   const pct = campanha.vouchers_total > 0 ? Math.round((campanha.vouchers_usados / campanha.vouchers_total) * 100) : 0
+  const nomeBandeira = bandeiras.find((bandeira) => bandeira.id === campanha.grupo_lojas_id)?.nome ?? '—'
+  const nomesLojas = lojas.filter((loja) => campanha.loja_ids.includes(loja.id)).map((loja) => loja.nome)
 
   const handleEditar = () => {
     setAba('restricoes')
@@ -272,6 +277,40 @@ export default function CampanhaDetalhes() {
               <StatusBadge status={campanha.status} />
             </div>
             <p className="mt-3 text-sm text-slate-500">{DESCRICAO_STATUS[campanha.status]}</p>
+          </div>
+
+          {/* F22: bandeira (grupo de lojas) e lojas participantes da campanha. */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
+            <h2 className="text-lg font-semibold text-slate-800 mb-4">Bandeira e lojas</h2>
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                <Flag className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <p className="text-sm text-slate-500">Bandeira</p>
+                <p className="text-sm font-medium text-slate-800">{nomeBandeira}</p>
+              </div>
+            </div>
+            <div className="mt-4">
+              <p className="mb-2 flex items-center gap-1.5 text-sm text-slate-500">
+                <Store className="h-4 w-4" />
+                Lojas participantes
+              </p>
+              {nomesLojas.length === 0 ? (
+                <p className="text-sm text-slate-400">Nenhuma loja associada.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {nomesLojas.map((nome) => (
+                    <span
+                      key={nome}
+                      className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600"
+                    >
+                      {nome}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* F13: resultado da decisão do Gestor sobre a solicitação desta campanha. */}

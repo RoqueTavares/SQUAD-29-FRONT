@@ -89,6 +89,9 @@ export interface CampanhaDetalhe {
   beneficio: string
   vouchers_total: number
   vouchers_usados: number
+  // F22: bandeira (grupo de lojas) e lojas participantes da campanha
+  grupo_lojas_id: string
+  loja_ids: string[]
 }
 
 /**
