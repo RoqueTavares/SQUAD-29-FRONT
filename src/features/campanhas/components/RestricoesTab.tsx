@@ -3,13 +3,18 @@ import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Lock } from 'lucide-react'
 import { CurrencyInput } from '@/components/common/CurrencyInput'
+import { ScreenState } from '@/components/common/ScreenState'
 import { FieldError, FieldLabel, inputClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 import { useCanais } from '@/hooks/useCadastros'
 import { useRestricao, useSalvarRestricao } from '../hooks/useRestricoes'
-import { restricaoFormSchema, type RestricaoFormValues } from '../types'
+import {
+  restricaoFormSchema,
+  type RestricaoFormInput,
+  type RestricaoFormValues,
+} from '../types'
 
 const VALORES_VAZIOS: RestricaoFormValues = {
   valor_minimo: 0,
@@ -30,8 +35,22 @@ interface RestricoesTabProps {
 }
 
 export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSalvo }: RestricoesTabProps) {
-  const { data: restricao, isLoading: carregandoRestricao } = useRestricao(campanhaId)
-  const { data: canais = [], isLoading: carregandoCanais } = useCanais()
+  const {
+    data: restricao,
+    isLoading: carregandoRestricao,
+    isFetching: buscandoRestricao,
+    isError: erroRestricao,
+    error: erroRestricaoDetalhe,
+    refetch: recarregarRestricao,
+  } = useRestricao(campanhaId)
+  const {
+    data: canais = [],
+    isLoading: carregandoCanais,
+    isFetching: buscandoCanais,
+    isError: erroCanais,
+    error: erroCanaisDetalhe,
+    refetch: recarregarCanais,
+  } = useCanais()
   const salvarRestricao = useSalvarRestricao(campanhaId)
   const { showToast } = useToast()
 
@@ -43,7 +62,10 @@ export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSa
     watch,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<RestricaoFormValues>({ resolver: zodResolver(restricaoFormSchema), defaultValues: VALORES_VAZIOS })
+  } = useForm<RestricaoFormInput, unknown, RestricaoFormValues>({
+    resolver: zodResolver(restricaoFormSchema),
+    defaultValues: VALORES_VAZIOS,
+  })
 
   useEffect(() => {
     if (!restricao) {
@@ -97,8 +119,22 @@ export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSa
 
   if (carregandoRestricao || carregandoCanais) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
-        <p className="text-sm text-slate-400">Carregando restrições…</p>
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <ScreenState type="loading" title="Carregando restrições…" />
+      </div>
+    )
+  }
+
+  if (erroRestricao || erroCanais) {
+    return (
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <ScreenState
+          type="error"
+          title="Não foi possível carregar as restrições"
+          description={getErrorMessage(erroRestricao ? erroRestricaoDetalhe : erroCanaisDetalhe)}
+          onRetry={() => void Promise.all([recarregarRestricao(), recarregarCanais()])}
+          retrying={buscandoRestricao || buscandoCanais}
+        />
       </div>
     )
   }
@@ -106,7 +142,7 @@ export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSa
   return (
     <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
       <div className="flex items-center justify-between mb-1">
-        <h2 className="text-lg font-semibold text-slate-800">Restrições de uso</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Restrições de uso</h2>
         {!editavel && (
           <span className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
             <Lock className="h-3.5 w-3.5" />
@@ -114,7 +150,7 @@ export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSa
           </span>
         )}
       </div>
-      <p className="mb-6 text-sm text-slate-500">
+      <p className="mb-6 text-sm text-slate-400">
         {editavel
           ? 'Defina as restrições para liberar a aprovação da campanha. Clique em "Editar" para alterar.'
           : 'As restrições não podem mais ser alteradas: a campanha já foi decidida/publicada.'}
@@ -193,7 +229,7 @@ export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSa
                     'rounded-lg border px-3.5 py-2 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-60',
                     ativo
                       ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300'
+                      : 'border-slate-200 bg-white text-slate-900 hover:border-blue-300'
                   )}
                 >
                   {canal.nome}
@@ -210,7 +246,7 @@ export function RestricoesTab({ campanhaId, editavel, editando, onCancelar, onSa
               type="button"
               onClick={cancelar}
               disabled={isSubmitting}
-              className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+              className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50 disabled:opacity-60"
             >
               Cancelar
             </button>

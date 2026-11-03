@@ -24,8 +24,10 @@ interface Solicitacao {
   enviadaEm: string
 }
 
-interface Voucher {
+export interface Voucher {
   id: string
+  campanha_id: string
+  cliente_id: string
   codigo: string
   usuario: string
   campanha: string
@@ -40,6 +42,7 @@ interface AppContextType {
   adicionarCampanha: (campanha: Omit<Campanha, 'id'>) => void
   adicionarSolicitacao: (solicitacao: Omit<Solicitacao, 'id'>) => void
   adicionarVoucher: (voucher: Omit<Voucher, 'id'>) => void
+  atualizarVoucher: (id: string, dados: Partial<Voucher>) => void
   atualizarCampanha: (id: number, dados: Partial<Campanha>) => void
   atualizarSolicitacao: (id: string, dados: Partial<Solicitacao>) => void
 }
@@ -63,11 +66,14 @@ const SOLICITACOES_INICIAIS: Solicitacao[] = [
 ]
 
 const VOUCHERS_INICIAIS: Voucher[] = [
-  { id: '1', codigo: 'VCH-001', usuario: 'João Silva', campanha: 'Retenção de Clientes de Alto Valor', data: '14/10/2026', status: 'Resgatado' },
-  { id: '2', codigo: 'VCH-002', usuario: 'Maria Santos', campanha: 'Black Friday 2026', data: '14/10/2026', status: 'Resgatado' },
-  { id: '3', codigo: 'VCH-003', usuario: 'Pedro Costa', campanha: 'Promoção de Boas-vindas', data: '13/10/2026', status: 'Resgatado' },
-  { id: '4', codigo: 'VCH-004', usuario: 'Ana Oliveira', campanha: 'Retenção de Clientes de Alto Valor', data: '13/10/2026', status: 'Resgatado' },
-  { id: '5', codigo: 'VCH-005', usuario: 'Carlos Lima', campanha: 'Black Friday 2026', data: '12/10/2026', status: 'Resgatado' },
+  { id: '1', campanha_id: '1', cliente_id: 'cliente-1', codigo: 'VCH-001', usuario: 'João Silva', campanha: 'Retenção de Clientes de Alto Valor', data: '14/10/2026', status: 'Utilizado' },
+  { id: '2', campanha_id: '1', cliente_id: 'cliente-2', codigo: 'VCH-002', usuario: 'Maria Santos', campanha: 'Retenção de Clientes de Alto Valor', data: '14/10/2026', status: 'Utilizado' },
+  { id: '3', campanha_id: '1', cliente_id: 'cliente-3', codigo: 'VCH-003', usuario: 'Pedro Costa', campanha: 'Retenção de Clientes de Alto Valor', data: '13/10/2026', status: 'Disponível' },
+  { id: '4', campanha_id: '1', cliente_id: 'cliente-4', codigo: 'VCH-004', usuario: 'Ana Oliveira', campanha: 'Retenção de Clientes de Alto Valor', data: '13/10/2026', status: 'Expirado' },
+  { id: '5', campanha_id: '5', cliente_id: 'cliente-5', codigo: 'VCH-005', usuario: 'Carlos Lima', campanha: 'Dia das Mães', data: '12/05/2026', status: 'Utilizado' },
+  { id: '6', campanha_id: '2', cliente_id: 'cliente-6', codigo: 'VCH-006', usuario: 'Fernanda Alves', campanha: 'Promoção de Boas-vindas', data: '15/10/2026', status: 'Disponível' },
+  { id: '7', campanha_id: '5', cliente_id: 'cliente-7', codigo: 'VCH-007', usuario: 'Lucas Rocha', campanha: 'Dia das Mães', data: '10/05/2026', status: 'Expirado' },
+  { id: '8', campanha_id: '6', cliente_id: 'cliente-8', codigo: 'VCH-008', usuario: 'Beatriz Souza', campanha: 'Promoção de Aniversário', data: '20/09/2026', status: 'Utilizado' },
 ]
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -90,6 +96,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setVouchers(prev => [...prev, { ...voucher, id: novoId }])
   }
 
+  const atualizarVoucher = (id: string, dados: Partial<Voucher>) => {
+    setVouchers((prev) => prev.map((voucher) => (voucher.id === id ? { ...voucher, ...dados } : voucher)))
+  }
+
   const atualizarCampanha = (id: number, dados: Partial<Campanha>) => {
     setCampanhas(prev => prev.map(c => c.id === id ? { ...c, ...dados } : c))
   }
@@ -107,6 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         adicionarCampanha,
         adicionarSolicitacao,
         adicionarVoucher,
+        atualizarVoucher,
         atualizarCampanha,
         atualizarSolicitacao,
       }}

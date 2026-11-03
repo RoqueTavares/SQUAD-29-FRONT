@@ -135,7 +135,7 @@ export function IdentificarClienteModal() {
                 '-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors',
                 aba === valor
                   ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-slate-500 hover:text-slate-700'
+                  : 'border-transparent text-slate-400 hover:text-slate-900'
               )}
             >
               {rotulo}

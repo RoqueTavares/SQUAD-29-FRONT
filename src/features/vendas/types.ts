@@ -39,11 +39,11 @@ export const itemCompraFormSchema = z.object({
   produto_id: z.string().min(1, 'Selecione um produto'),
   descricao: z.string().min(1, 'Informe a descrição do item'),
   quantidade: z.coerce
-    .number({ invalid_type_error: 'Informe uma quantidade' })
+    .number<number>({ error: 'Informe uma quantidade' })
     .int('Quantidade deve ser um número inteiro')
     .min(1, 'Quantidade mínima é 1'),
   valor_unitario: z.coerce
-    .number({ invalid_type_error: 'Informe um valor' })
+    .number<number>({ error: 'Informe um valor' })
     .min(0.01, 'Informe um valor maior que zero'),
 })
 
@@ -57,6 +57,7 @@ export const novaTransacaoFormSchema = z.object({
 
 export type ItemCompraFormValues = z.infer<typeof itemCompraFormSchema>
 export type NovaTransacaoFormValues = z.infer<typeof novaTransacaoFormSchema>
+export type NovaTransacaoFormInput = z.input<typeof novaTransacaoFormSchema>
 
 export interface RegistrarCompraDto {
   cliente_id: string
