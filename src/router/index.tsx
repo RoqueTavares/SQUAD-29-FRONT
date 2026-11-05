@@ -84,6 +84,13 @@ export const router = createBrowserRouter([
             handle: trilha(VOUCHERS, { label: 'Detalhe' }),
           },
           {
+            // Vouchers do cliente identificado por CPF. A API só libera essa consulta para a
+            // área interna; o Portal do Cliente abaixo usa a mesma tela em /meus-vouchers.
+            path: 'vouchers-cliente',
+            element: <MeusVouchersPage />,
+            handle: trilha({ label: 'Meus Vouchers' }),
+          },
+          {
             path: 'vendas/nova',
             element: <NovaTransacaoPage />,
             handle: trilha({ label: 'Nova Venda' }),

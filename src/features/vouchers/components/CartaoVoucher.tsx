@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react'
 import { useToast } from '@/components/common/ToastProvider'
-import { formatDateOnly } from '@/lib/utils'
+import { cn, formatDateOnly } from '@/lib/utils'
 import { StatusVoucherBadge } from '../status'
 import type { StatusVoucher } from '../types'
 
@@ -9,6 +10,8 @@ interface CartaoVoucherProps {
   campanha_nome: string
   beneficio: string
   data_fim_validade: string | null
+  /** Conteúdo extra no fim do cartão (ex.: restrições de uso em "Meus Vouchers"). */
+  children?: ReactNode
 }
 
 function copiarSemClipboardApi(texto: string) {
@@ -24,8 +27,17 @@ function copiarSemClipboardApi(texto: string) {
 }
 
 // Cartão do voucher, no visual da tela "Portal do Cliente - Meus Vouchers" do Figma.
-export function CartaoVoucher({ codigo, status, campanha_nome, beneficio, data_fim_validade }: CartaoVoucherProps) {
+export function CartaoVoucher({
+  codigo,
+  status,
+  campanha_nome,
+  beneficio,
+  data_fim_validade,
+  children,
+}: CartaoVoucherProps) {
   const { showToast } = useToast()
+  // Só o voucher que ainda pode ser usado fica em destaque.
+  const disponivel = status === 'Disponivel'
 
   const copiarCodigo = async () => {
     try {
@@ -40,15 +52,17 @@ export function CartaoVoucher({ codigo, status, campanha_nome, beneficio, data_f
 
   return (
     <article className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-      <div className="h-1 bg-blue-600" />
+      <div className={cn('h-1.5', disponivel ? 'bg-blue-600' : 'bg-slate-300')} />
       <div className="p-5">
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm text-slate-500">{campanha_nome}</p>
           <StatusVoucherBadge status={status} />
         </div>
-        <p className="mt-2 text-2xl font-bold text-blue-600">{beneficio}</p>
+        <p className={cn('mt-2 text-2xl font-bold', disponivel ? 'text-blue-600' : 'text-slate-400')}>{beneficio}</p>
 
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
+        <div className="mt-3 border-t border-dashed border-slate-200" />
+
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2.5">
           <span className="font-mono text-sm font-semibold tracking-wider text-slate-800">{codigo}</span>
           <button
             type="button"
@@ -62,6 +76,8 @@ export function CartaoVoucher({ codigo, status, campanha_nome, beneficio, data_f
         <p className="mt-3 text-xs text-slate-500">
           {data_fim_validade ? `Válido até ${formatDateOnly(data_fim_validade)}` : 'Sem data de validade'}
         </p>
+
+        {children}
       </div>
     </article>
   )

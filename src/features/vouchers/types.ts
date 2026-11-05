@@ -53,6 +53,29 @@ export interface VoucherGerado {
   data_fim_validade: string | null
 }
 
+/** Restrições de uso herdadas da campanha do voucher (F21). */
+export interface RestricoesVoucher {
+  /** null = sem valor mínimo. */
+  valor_minimo: number | null
+  /** null = sem limite. */
+  limite_por_cliente: number | null
+  /** Vazio = vale em todos os canais. */
+  canal_ids: string[]
+  data_inicio_validade: string
+  data_fim_validade: string | null
+}
+
+/** Cartão de "Meus Vouchers" (GET /clientes/{id}/vouchers). */
+export interface VoucherDoCliente {
+  id: string
+  codigo: string
+  status: StatusVoucher
+  campanha_nome: string
+  beneficio: string
+  data_fim_validade: string | null
+  restricoes: RestricoesVoucher
+}
+
 /** Corpo de POST /vouchers/validar, enviado pelo checkout ao clicar em "Aplicar". */
 export interface ValidarVoucherDto {
   codigo: string

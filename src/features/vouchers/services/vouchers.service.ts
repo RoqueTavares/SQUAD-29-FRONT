@@ -1,11 +1,13 @@
 import { obterUsuario } from '@/lib/sessao'
 import { temPapel } from '@/features/auth/perfis'
+import type { PaginatedResponse } from '@/types'
 import type {
   MotivoRecusa,
   ResultadoValidacaoVoucher,
   StatusVoucher,
   ValidarVoucherDto,
   VoucherDetalhe,
+  VoucherDoCliente,
   VoucherGerado,
   VoucherHistorico,
   VoucherListaItem,
@@ -234,11 +236,20 @@ function aguardar(ms = 400) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/**
+ * US009/US010: voucher disponível com a validade vencida é apresentado como Expirado, igual à regra
+ * de validarVoucher, para as telas não divergirem. Na integração, esse status já virá da API.
+ */
+function statusAtual(voucher: VoucherMock): StatusVoucher {
+  const vencido = voucher.data_fim_validade !== null && voucher.data_fim_validade < new Date().toISOString()
+  return voucher.status === 'Disponivel' && vencido ? 'Expirado' : voucher.status
+}
+
 function paraLista(voucher: VoucherMock): VoucherListaItem {
   return {
     id: voucher.id,
     codigo: voucher.codigo,
-    status: voucher.status,
+    status: statusAtual(voucher),
     campanha: { id: voucher.campanha_id, nome: CAMPANHAS[voucher.campanha_id].nome },
     cliente: { id: voucher.cliente_id, ...CLIENTES[voucher.cliente_id] },
     data_geracao: voucher.data_geracao,
@@ -260,7 +271,7 @@ export async function listarVouchers(status?: StatusVoucher): Promise<VoucherLis
   await aguardar()
   exigirAcessoAosVouchers()
   return vouchers
-    .filter((voucher) => !status || voucher.status === status)
+    .filter((voucher) => !status || statusAtual(voucher) === status)
     .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
     .map(paraLista)
 }
@@ -275,6 +286,51 @@ export async function obterVoucher(id: string): Promise<VoucherDetalhe | null> {
     ...paraLista(voucher),
     beneficio: CAMPANHAS[voucher.campanha_id].beneficio,
     historico: [...voucher.historico],
+  }
+}
+
+// Limite de uso por cliente de cada campanha (F21). null = sem limite.
+const LIMITE_POR_CLIENTE: Record<string, number | null> = { '1': 1, '2': 1, '5': 1, '6': 2, '7': null }
+
+/**
+ * Simula GET /clientes/{clienteId}/vouchers?status=...&page=...&pageSize=... (F21). Mais recentes
+ * primeiro. A página pedida é ajustada à última que existe, porque a lista pode diminuir.
+ */
+export async function listarVouchersDoCliente(
+  clienteId: string,
+  { status, page, pageSize }: { status?: StatusVoucher; page: number; pageSize: number }
+): Promise<PaginatedResponse<VoucherDoCliente>> {
+  await aguardar()
+  const doCliente = vouchers
+    .filter((voucher) => voucher.cliente_id === clienteId && (!status || statusAtual(voucher) === status))
+    .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
+
+  const ultimaPagina = Math.max(1, Math.ceil(doCliente.length / pageSize))
+  const pagina = Math.min(page, ultimaPagina)
+  const inicio = (pagina - 1) * pageSize
+
+  return {
+    items: doCliente.slice(inicio, inicio + pageSize).map((voucher) => {
+      const campanha = CAMPANHAS[voucher.campanha_id]
+      return {
+        id: voucher.id,
+        codigo: voucher.codigo,
+        status: statusAtual(voucher),
+        campanha_nome: campanha.nome,
+        beneficio: campanha.beneficio,
+        data_fim_validade: voucher.data_fim_validade,
+        restricoes: {
+          valor_minimo: campanha.valor_minimo,
+          limite_por_cliente: LIMITE_POR_CLIENTE[voucher.campanha_id] ?? null,
+          canal_ids: campanha.canais,
+          data_inicio_validade: voucher.data_geracao,
+          data_fim_validade: voucher.data_fim_validade,
+        },
+      }
+    }),
+    total: doCliente.length,
+    page: pagina,
+    pageSize,
   }
 }
 

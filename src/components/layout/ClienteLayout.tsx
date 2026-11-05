@@ -25,8 +25,6 @@ export default function ClienteLayout() {
     return <Navigate to="/login" replace />
   }
 
-  const primeiroNome = usuario.nome.split(' ')[0]
-
   return (
     <div className="min-h-screen bg-[#F4F7FC]">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
@@ -46,7 +44,7 @@ export default function ClienteLayout() {
               aria-haspopup="menu"
               aria-expanded={menuAberto}
             >
-              <span className="text-sm text-[#475569]">Olá, {primeiroNome}</span>
+              <span className="text-sm text-[#475569]">Olá, {usuario.nome}</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#155DFC] text-xs font-semibold text-white">
                 {iniciais(usuario.nome)}
               </span>

@@ -1,4 +1,5 @@
 import { AxiosError, type AxiosResponse } from 'axios'
+import { obterCampanha } from '@/features/campanhas/services/campanhas.service'
 import { obterClientePorId } from '@/features/clientes/services/clientes.service'
 import {
   gerarVoucherDaCompra,
@@ -16,7 +17,6 @@ let transacoes: TransacaoCompra[] = []
 // decide é o motor de regras das campanhas ativas.
 const VALOR_PARA_GERAR_VOUCHER = 300
 const CAMPANHA_DO_VOUCHER_GERADO = '1'
-const VALIDADE_DO_VOUCHER_GERADO = '2026-12-31T23:59:59Z'
 const QUANTIDADE_MAXIMA_POR_ITEM = 999
 
 function aguardar(ms = 500) {
@@ -89,10 +89,14 @@ export async function registrarCompra(dados: RegistrarCompraDto): Promise<Transa
 
   const vouchersGerados: VoucherGerado[] = []
   if (valorTotal >= VALOR_PARA_GERAR_VOUCHER) {
-    const cliente = await obterClientePorId(dados.cliente_id)
-    if (cliente) {
+    const [cliente, campanha] = await Promise.all([
+      obterClientePorId(dados.cliente_id),
+      obterCampanha(CAMPANHA_DO_VOUCHER_GERADO),
+    ])
+    // US007: só campanha ativa gera voucher, e ele herda a validade da campanha.
+    if (cliente && campanha?.status === 'Ativa') {
       vouchersGerados.push(
-        gerarVoucherDaCompra(cliente, CAMPANHA_DO_VOUCHER_GERADO, VALIDADE_DO_VOUCHER_GERADO)
+        gerarVoucherDaCompra(cliente, campanha.id, `${campanha.data_fim}T23:59:59Z`)
       )
     }
   }
