@@ -16,6 +16,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: '20% OFF',
     vouchers_total: 500,
     vouchers_usados: 156,
+    grupo_lojas_id: 'grupo-1',
+    loja_ids: ['1', '2'],
   },
   {
     id: '2',
@@ -26,6 +28,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: 'R$ 30 OFF',
     vouchers_total: 300,
     vouchers_usados: 82,
+    grupo_lojas_id: 'grupo-2',
+    loja_ids: ['3', '4', '7'],
   },
   {
     id: '3',
@@ -36,6 +40,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: 'Frete grátis',
     vouchers_total: 0,
     vouchers_usados: 0,
+    grupo_lojas_id: 'grupo-3',
+    loja_ids: ['5', '6'],
   },
   {
     id: '4',
@@ -46,6 +52,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: '30% OFF',
     vouchers_total: 0,
     vouchers_usados: 0,
+    grupo_lojas_id: 'grupo-1',
+    loja_ids: ['1', '2'],
   },
   {
     id: '5',
@@ -56,6 +64,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: 'R$ 50 OFF',
     vouchers_total: 400,
     vouchers_usados: 318,
+    grupo_lojas_id: 'grupo-2',
+    loja_ids: ['3', '7'],
   },
   {
     id: '6',
@@ -66,6 +76,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: '15% OFF',
     vouchers_total: 250,
     vouchers_usados: 201,
+    grupo_lojas_id: 'grupo-3',
+    loja_ids: ['5'],
   },
   {
     id: '7',
@@ -76,6 +88,8 @@ let campanhas: CampanhaDetalhe[] = [
     beneficio: 'R$ 80 OFF',
     vouchers_total: 0,
     vouchers_usados: 0,
+    grupo_lojas_id: 'grupo-1',
+    loja_ids: ['2'],
   },
 ]
 

@@ -6,14 +6,15 @@ import { FilterBar } from '@/components/common/FilterBar'
 import { ScreenState } from '@/components/common/ScreenState'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
-import { useLojas, useRemoverLoja } from '@/hooks/useCadastros'
-import { GRUPOS_LOJAS_MOCK, STATUS_LOJA_SUGERIDOS, type Loja } from '../types'
+import { useBandeiras, useLojas, useRemoverLoja } from '@/hooks/useCadastros'
+import { STATUS_LOJA_SUGERIDOS, type Loja } from '../types'
 import { LojaFormDialog } from '../components/LojaFormDialog'
 
 const PAGE_SIZE = 5
 
 export default function LojasPage() {
   const { data: lojas = [], isLoading, isFetching, isError, error, refetch } = useLojas()
+  const { data: bandeiras = [] } = useBandeiras()
   const removerLoja = useRemoverLoja()
   const { showToast } = useToast()
 
@@ -69,7 +70,7 @@ export default function LojasPage() {
   }
 
   const nomeGrupo = (grupoId: string) =>
-    GRUPOS_LOJAS_MOCK.find((grupo) => grupo.id === grupoId)?.nome ?? '—'
+    bandeiras.find((bandeira) => bandeira.id === grupoId)?.nome ?? '—'
 
   return (
     <div className="space-y-4">
@@ -157,7 +158,7 @@ export default function LojasPage() {
                   Loja
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Grupo
+                  Bandeira
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
                   CNPJ

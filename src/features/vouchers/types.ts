@@ -20,3 +20,70 @@ export interface VoucherHistorico {
   data_alteracao: string
   usuario_id: string
 }
+
+/**
+ * Espelha os DTOs reais do `VouchersController` (branch `feat/b28-b32` do SQUAD-29-BACK —
+ * ainda não mergeada em `developer`): `VoucherResumoResponse`, `VoucherDetalheResponse`,
+ * `CampanhaOrigemResponse` e `RestricoesVoucherResponse`.
+ */
+export interface MotivoVoucher {
+  codigo: string
+  mensagem: string
+}
+
+// PENDENTE: valores possíveis de status ainda em definição pelo time (StatusVoucher,
+// SQUAD-29-BACK) — os quatro abaixo são os citados no enum da branch `feat/b28-b32`.
+export const STATUS_VOUCHER = ['Disponível', 'Utilizado', 'Expirado', 'Cancelado'] as const
+export type StatusVoucher = (typeof STATUS_VOUCHER)[number]
+
+export interface VoucherResumo {
+  id: string
+  codigo: string
+  status: string
+  campanha_id: string
+  campanha_nome: string
+  data_geracao: string
+  data_validade: string | null
+  data_utilizacao: string | null
+}
+
+export interface CampanhaOrigemVoucher {
+  id: string
+  nome: string
+  descricao: string | null
+  data_inicio: string
+  data_fim: string
+  tipo_beneficio: string
+  unidade_valor: string | null
+  valor_beneficio: number | null
+}
+
+export interface RestricoesVoucher {
+  valor_minimo: number | null
+  limite_uso_cliente: number | null
+  data_inicio_validade: string | null
+  data_fim_validade: string | null
+  canal_ids: string[]
+}
+
+export interface VoucherDetalhe {
+  id: string
+  codigo: string
+  status: string
+  cliente_id: string
+  data_geracao: string
+  data_validade: string | null
+  data_utilizacao: string | null
+  campanha: CampanhaOrigemVoucher
+  restricoes: RestricoesVoucher | null
+}
+
+/** Uma entrada do histórico de mudança de status do voucher (Q06: "Histórico registra a mudança"). */
+export interface VoucherHistoricoEntrada {
+  id: string
+  voucher_codigo: string
+  status_anterior: string
+  status_novo: string
+  data_alteracao: string
+  observacao: string | null
+}

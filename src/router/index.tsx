@@ -16,6 +16,7 @@ import MeusVouchersPage from '@/features/vouchers/pages/MeusVouchersPage'
 import NovaTransacaoPage from '@/features/vendas/pages/NovaTransacaoPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
 import LojasPage from '@/features/lojas/pages/LojasPage'
+import BandeirasPage from '@/features/bandeiras/pages/BandeirasPage'
 import CanaisPage from '@/features/canais/pages/CanaisPage'
 import TiposBeneficioPage from '@/features/tipos-beneficio/pages/TiposBeneficioPage'
 import HistoricoOperacoesPage from '@/features/operacoes/pages/HistoricoOperacoesPage'
@@ -104,6 +105,11 @@ export const router = createBrowserRouter([
             path: 'lojas',
             element: <LojasPage />,
             handle: trilha(CADASTROS, { label: 'Lojas' }),
+          },
+          {
+            path: 'bandeiras',
+            element: <BandeirasPage />,
+            handle: trilha(CADASTROS, { label: 'Bandeiras' }),
           },
           {
             path: 'canais',

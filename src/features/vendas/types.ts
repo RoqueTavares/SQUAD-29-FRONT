@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { MotivoVoucher } from '@/features/vouchers/types'
 
 export interface TransacaoItem {
   produto_id: string
@@ -7,14 +8,29 @@ export interface TransacaoItem {
   valor_unitario: number
 }
 
+/**
+ * Espelha `VoucherAplicadoResponse` real (`TransacoesController`, branch `feat/b28-b32` do
+ * SQUAD-29-BACK — ainda não mergeada em `developer`): o voucher nunca derruba a compra com erro —
+ * vem sempre dentro da resposta 201, aceito ou rejeitado com os motivos.
+ */
+export interface VoucherAplicado {
+  codigo: string
+  aceito: boolean
+  motivos: MotivoVoucher[]
+}
+
+/** Espelha `TransacaoResponse` real. */
 export interface TransacaoCompra {
   id: string
   cliente_id: string
   loja_id: string
   canal_id: string
-  voucher_id: string | null
+  data_compra: string
+  status: string
   valor_total: number
-  data_transacao: string
+  desconto: number
+  valor_final: number
+  voucher: VoucherAplicado | null
   itens: TransacaoItem[]
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { IdCard, ShoppingCart, Trash2 } from 'lucide-react'
+import { AlertTriangle, IdCard, ShoppingCart, Trash2 } from 'lucide-react'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
@@ -184,7 +184,7 @@ export default function NovaTransacaoPage() {
           <FieldLabel>Código do voucher (opcional)</FieldLabel>
           <input
             className={inputClass}
-            placeholder="Ex: VCH-001"
+            placeholder="Ex: VCH-APROVADO"
             {...register('voucher_codigo')}
           />
           <FieldError message={errors.voucher_codigo?.message} />
@@ -272,12 +272,43 @@ export default function NovaTransacaoPage() {
       </form>
 
       {ultimaVenda && (
-        <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-          <p className="font-semibold">Última compra finalizada</p>
-          <p className="mt-1">
-            Transação <span className="font-mono">{ultimaVenda.id}</span> — {formatCurrency(ultimaVenda.valor_total)}
-            {ultimaVenda.voucher_id && ' — voucher aplicado'}
-          </p>
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+            <p className="font-semibold">Última compra finalizada</p>
+            <p className="mt-1">
+              Transação <span className="font-mono">{ultimaVenda.id}</span> — total {formatCurrency(ultimaVenda.valor_total)}
+              {ultimaVenda.desconto > 0 && (
+                <>
+                  {' '}
+                  — desconto {formatCurrency(ultimaVenda.desconto)} — valor final{' '}
+                  <span className="font-semibold">{formatCurrency(ultimaVenda.valor_final)}</span>
+                </>
+              )}
+            </p>
+          </div>
+
+          {ultimaVenda.voucher && (
+            <div
+              className={
+                ultimaVenda.voucher.aceito
+                  ? 'rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800'
+                  : 'rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800'
+              }
+            >
+              <p className="flex items-center gap-2 font-semibold">
+                {!ultimaVenda.voucher.aceito && <AlertTriangle className="h-4 w-4 flex-shrink-0" />}
+                Voucher <span className="font-mono">{ultimaVenda.voucher.codigo}</span>{' '}
+                {ultimaVenda.voucher.aceito ? 'aceito' : 'rejeitado'}
+              </p>
+              {!ultimaVenda.voucher.aceito && ultimaVenda.voucher.motivos.length > 0 && (
+                <ul className="mt-1 list-inside list-disc">
+                  {ultimaVenda.voucher.motivos.map((motivo) => (
+                    <li key={motivo.codigo}>{motivo.mensagem}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
