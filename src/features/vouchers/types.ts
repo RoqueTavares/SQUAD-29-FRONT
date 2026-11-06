@@ -82,8 +82,36 @@ export interface VoucherDetalhe {
 export interface VoucherHistoricoEntrada {
   id: string
   voucher_codigo: string
-  status_anterior: string
+  /** `null` na geração do voucher (primeira entrada da linha do tempo). */
+  status_anterior: string | null
   status_novo: string
   data_alteracao: string
+  /** Quem fez a mudança (Voucher_Historico.UsuarioId); `null` quando foi o sistema. */
+  responsavel: string | null
   observacao: string | null
+}
+
+/** Linha da lista geral de vouchers (F24): o resumo do voucher mais o cliente dono dele. */
+export interface VoucherListaItem extends VoucherResumo {
+  cliente: { id: string; nome: string; cpf: string }
+}
+
+/** Espelha `ValidarVoucherRequest` de `POST /vouchers/validar` (B27): valida sem resgatar. */
+export interface ValidarVoucherDto {
+  codigo: string
+  cliente_id: string
+  loja_id: string
+  canal_id: string
+  valor_total: number
+}
+
+/** Espelha `ValidarVoucherResponse` (B27). Recusado traz os motivos; aprovado, o desconto. */
+export interface ResultadoValidacaoVoucher {
+  aprovado: boolean
+  codigo: string
+  valor_total: number
+  desconto: number
+  valor_final: number
+  motivos: MotivoVoucher[]
+  beneficio: { unidade_valor: string | null; valor_beneficio: number | null } | null
 }

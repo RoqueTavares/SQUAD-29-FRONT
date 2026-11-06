@@ -11,7 +11,7 @@ import DesempenhoCampanhaPage from '@/features/campanhas/pages/DesempenhoCampanh
 import AprovacaoPage from '@/features/aprovacao/pages/AprovacaoPage'
 import DetalheSolicitacaoPage from '@/features/aprovacao/pages/DetalheSolicitacaoPage'
 import VouchersPage from '@/features/vouchers/pages/VouchersPage'
-import DetalheVoucherPage from '@/features/vouchers/pages/DetalheVoucherPage'
+import VoucherDetalhePage from '@/features/vouchers/pages/VoucherDetalhePage'
 import MeusVouchersPage from '@/features/vouchers/pages/MeusVouchersPage'
 import NovaTransacaoPage from '@/features/vendas/pages/NovaTransacaoPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
@@ -92,8 +92,9 @@ export const router = createBrowserRouter([
           },
           { path: 'vouchers', element: <VouchersPage />, handle: trilha({ label: 'Vouchers' }) },
           {
-            path: 'vouchers/:id',
-            element: <DetalheVoucherPage />,
+            // Pelo código, como GET /vouchers/{codigo} na API.
+            path: 'vouchers/:codigo',
+            element: <VoucherDetalhePage />,
             handle: trilha({ label: 'Vouchers', to: '/vouchers' }, { label: 'Detalhe' }),
           },
           {

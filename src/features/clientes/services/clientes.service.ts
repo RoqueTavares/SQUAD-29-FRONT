@@ -35,6 +35,12 @@ export async function buscarClientePorCpf(cpf: string): Promise<Cliente | null> 
   return clientes.find((c) => c.cpf === digitos) ?? null
 }
 
+/** `GET /clientes/{id}`. Retorna `null` quando o id não existe. */
+export async function obterCliente(id: string): Promise<Cliente | null> {
+  await aguardar()
+  return clientes.find((c) => c.id === id) ?? null
+}
+
 export interface ResultadoCriarOuSincronizar {
   cliente: Cliente
   /** Igual ao `Criado` do retorno real (`(ClienteResponse, bool)`): 201 quando `true`, 200 quando `false`. */

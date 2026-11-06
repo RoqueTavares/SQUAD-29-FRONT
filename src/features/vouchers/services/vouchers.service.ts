@@ -1,9 +1,15 @@
+import { obterUsuario } from '@/lib/sessao'
+import { temPapel } from '@/features/auth/perfis'
+import { obterCliente } from '@/features/clientes/services/clientes.service'
 import type {
   CampanhaOrigemVoucher,
   MotivoVoucher,
   RestricoesVoucher,
+  ResultadoValidacaoVoucher,
+  ValidarVoucherDto,
   VoucherDetalhe,
   VoucherHistoricoEntrada,
+  VoucherListaItem,
   VoucherResumo,
 } from '../types'
 
@@ -162,16 +168,54 @@ let vouchers: RegistroVoucherInterno[] = [
   },
 ]
 
-let historico: VoucherHistoricoEntrada[] = vouchers
-  .filter((v) => v.status === 'Utilizado')
-  .map((v) => ({
+function entradaHistorico(
+  codigo: string,
+  anterior: string | null,
+  novo: string,
+  data: string,
+  responsavel: string | null,
+  observacao: string | null
+): VoucherHistoricoEntrada {
+  return {
     id: gerarId(),
-    voucher_codigo: v.codigo,
-    status_anterior: 'Disponível',
-    status_novo: 'Utilizado',
-    data_alteracao: v.data_utilizacao ?? v.data_geracao,
-    observacao: 'Resgatado em uma compra.',
-  }))
+    voucher_codigo: codigo,
+    status_anterior: anterior,
+    status_novo: novo,
+    data_alteracao: data,
+    responsavel,
+    observacao,
+  }
+}
+
+// Linha do tempo do seed: todo voucher nasce Disponível; os que já mudaram ganham a segunda entrada.
+const MUDANCA_DO_SEED: Record<string, (v: RegistroVoucherInterno) => [string, string | null, string]> = {
+  Utilizado: (v) => [v.data_utilizacao ?? v.data_geracao, 'Bruna Costa', 'Resgatado em uma compra.'],
+  Expirado: (v) => [v.data_validade ?? v.data_geracao, null, 'Prazo de validade encerrado.'],
+  Cancelado: (v) => [
+    new Date(Date.parse(v.data_geracao) + 86_400_000).toISOString(),
+    'Bruna Costa',
+    'Cancelado pelo administrador.',
+  ],
+}
+
+let historico: VoucherHistoricoEntrada[] = vouchers.flatMap((v) => {
+  const geracao = entradaHistorico(v.codigo, null, 'Disponível', v.data_geracao, null, 'Voucher gerado.')
+  const mudanca = MUDANCA_DO_SEED[v.status]
+  if (!mudanca) return [geracao]
+  const [data, responsavel, observacao] = mudanca(v)
+  return [geracao, entradaHistorico(v.codigo, 'Disponível', v.status, data, responsavel, observacao)]
+})
+
+function registrarMudanca(registro: RegistroVoucherInterno, novo: string, observacao: string) {
+  const agora = new Date().toISOString()
+  // Responsável é quem está logado (na API, o usuário do token).
+  historico = [
+    ...historico,
+    entradaHistorico(registro.codigo, registro.status, novo, agora, obterUsuario()?.nome ?? null, observacao),
+  ]
+  registro.status = novo
+  return agora
+}
 
 function paraResumo(v: RegistroVoucherInterno): VoucherResumo {
   return {
@@ -198,6 +242,31 @@ function paraDetalhe(v: RegistroVoucherInterno): VoucherDetalhe {
     campanha: v.campanha,
     restricoes: v.restricoes,
   }
+}
+
+/**
+ * F24: lista geral para o Administrador/Gestor, filtrada por status e mais recentes primeiro. A API
+ * real ainda não tem essa rota (só a lista por cliente abaixo); o nome do cliente vem de
+ * `GET /clientes/{id}`.
+ */
+export async function listarVouchers(status?: string): Promise<VoucherListaItem[]> {
+  await aguardar()
+  // Simula o 403 da API: a consulta geral é só de Administrador e Gestor.
+  if (!temPapel(obterUsuario(), 'admin', 'gestor')) {
+    throw new Error('Você não tem permissão para consultar vouchers.')
+  }
+  const filtrados = vouchers
+    .filter((v) => !status || v.status === status)
+    .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
+  return Promise.all(
+    filtrados.map(async (v) => {
+      const cliente = await obterCliente(v.cliente_id)
+      return {
+        ...paraResumo(v),
+        cliente: { id: v.cliente_id, nome: cliente?.nome ?? 'Cliente não encontrado', cpf: cliente?.cpf ?? '' },
+      }
+    })
+  )
 }
 
 /** `GET /clientes/{clienteId}/vouchers?status=` — lista paginada (aqui, sem paginação real: lista completa). */
@@ -250,20 +319,10 @@ function calcularDesconto(campanha: CampanhaOrigemVoucher, valorTotal: number): 
 }
 
 /**
- * Simula o resgate do voucher dentro da compra (não há endpoint de resgate separado no
- * contrato real — ver `TransacoesController.Registrar`, que "valida, resgata e aplica o
- * desconto" num único passo). Função SÍNCRONA de propósito: a checagem e a marcação do voucher
- * como "Utilizado" precisam acontecer atomicamente (sem `await` no meio) para que, se duas
- * compras citarem o mesmo código "ao mesmo tempo", a segunda sempre veja o status já alterado
- * pela primeira — simulando o 409 de resgate concorrente do Q06 ao nível do resultado (aceito:
- * false, motivo "já utilizado"), mesmo que aqui não exista um código de status HTTP real.
+ * As mesmas checagens servem ao "Aplicar" do checkout (`validarVoucher`, sem resgatar) e à compra
+ * (`avaliarEResgatarVoucher`, que resgata). Não altera nada.
  */
-function avaliarEResgatarVoucher({
-  codigo,
-  clienteId,
-  canalId,
-  valorTotal,
-}: AvaliarVoucherInput): ResultadoAvaliacaoVoucher {
+function verificarVoucher({ codigo, clienteId, canalId, valorTotal }: AvaliarVoucherInput) {
   const codigoNormalizado = codigo.trim()
   const registro = vouchers.find((v) => v.codigo.toLowerCase() === codigoNormalizado.toLowerCase())
 
@@ -272,15 +331,15 @@ function avaliarEResgatarVoucher({
       // Compatibilidade com os exemplos antigos ("VCH-001" etc.) usados nas telas de Aprovação —
       // aceito direto, com um desconto padrão de 10%, mas sem rastreio de status/histórico.
       return {
+        registro,
         codigo: codigoNormalizado,
-        aceito: true,
-        motivos: [],
+        motivos: [] as MotivoVoucher[],
         desconto: Number((valorTotal * 0.1).toFixed(2)),
       }
     }
     return {
+      registro,
       codigo: codigoNormalizado,
-      aceito: false,
       motivos: [{ codigo: 'VOUCHER_NAO_ENCONTRADO', mensagem: 'Voucher não encontrado.' }],
       desconto: 0,
     }
@@ -320,33 +379,61 @@ function avaliarEResgatarVoucher({
     motivos.push({ codigo: 'LIMITE_CLIENTE_EXCEDIDO', mensagem: 'Cliente já atingiu o limite de uso desta campanha.' })
   }
 
+  const desconto = motivos.length > 0 ? 0 : calcularDesconto(registro.campanha, valorTotal)
+  return { registro, codigo: registro.codigo, motivos, desconto }
+}
+
+/**
+ * Simula o resgate do voucher dentro da compra (não há endpoint de resgate separado no
+ * contrato real — ver `TransacoesController.Registrar`, que "valida, resgata e aplica o
+ * desconto" num único passo). Função SÍNCRONA de propósito: a checagem e a marcação do voucher
+ * como "Utilizado" precisam acontecer atomicamente (sem `await` no meio) para que, se duas
+ * compras citarem o mesmo código "ao mesmo tempo", a segunda sempre veja o status já alterado
+ * pela primeira — simulando o 409 de resgate concorrente do Q06 ao nível do resultado (aceito:
+ * false, motivo "já utilizado"), mesmo que aqui não exista um código de status HTTP real.
+ */
+function avaliarEResgatarVoucher(input: AvaliarVoucherInput): ResultadoAvaliacaoVoucher {
+  const { registro, codigo, motivos, desconto } = verificarVoucher(input)
+
   if (motivos.length > 0) {
-    return { codigo: registro.codigo, aceito: false, motivos, desconto: 0 }
+    return { codigo, aceito: false, motivos, desconto: 0 }
   }
 
-  const desconto = calcularDesconto(registro.campanha, valorTotal)
-  const agora = new Date().toISOString()
+  if (registro) {
+    registro.data_utilizacao = registrarMudanca(registro, 'Utilizado', 'Resgatado em uma compra.')
+    registro.usosRegistradosPorCliente[input.clienteId] =
+      (registro.usosRegistradosPorCliente[input.clienteId] ?? 0) + 1
+    vouchers = vouchers.map((v) => (v.id === registro.id ? registro : v))
+  }
 
-  registro.status = 'Utilizado'
-  registro.data_utilizacao = agora
-  registro.usosRegistradosPorCliente[clienteId] = (registro.usosRegistradosPorCliente[clienteId] ?? 0) + 1
-  vouchers = vouchers.map((v) => (v.id === registro.id ? registro : v))
-  historico = [
-    ...historico,
-    {
-      id: gerarId(),
-      voucher_codigo: registro.codigo,
-      status_anterior: 'Disponível',
-      status_novo: 'Utilizado',
-      data_alteracao: agora,
-      observacao: 'Resgatado em uma compra.',
-    },
-  ]
-
-  return { codigo: registro.codigo, aceito: true, motivos: [], desconto }
+  return { codigo, aceito: true, motivos: [], desconto }
 }
 
 export { avaliarEResgatarVoucher }
+
+/** `POST /vouchers/validar` (B27): o "Aplicar" do checkout. Valida e calcula o desconto sem resgatar. */
+export async function validarVoucher(dados: ValidarVoucherDto): Promise<ResultadoValidacaoVoucher> {
+  await aguardar()
+  const { registro, codigo, motivos, desconto } = verificarVoucher({
+    codigo: dados.codigo,
+    clienteId: dados.cliente_id,
+    canalId: dados.canal_id,
+    valorTotal: dados.valor_total,
+  })
+  const aprovado = motivos.length === 0
+  return {
+    aprovado,
+    codigo,
+    valor_total: dados.valor_total,
+    desconto,
+    valor_final: Number((dados.valor_total - desconto).toFixed(2)),
+    motivos,
+    beneficio:
+      aprovado && registro
+        ? { unidade_valor: registro.campanha.unidade_valor, valor_beneficio: registro.campanha.valor_beneficio }
+        : null,
+  }
+}
 
 export interface VoucherCancelavel {
   id: string
@@ -367,8 +454,11 @@ export class ErroVoucher extends Error {
 /** MOCK: o fluxo de vouchers ainda não está integrado ao backend. */
 export async function cancelarVoucher(voucher: VoucherCancelavel): Promise<VoucherCancelavel> {
   await new Promise((resolve) => setTimeout(resolve, 300))
-  if (voucher.status !== 'Disponível') {
+  // Confere o status atual (não o que a tela tinha): pode ter sido usado depois de carregar a tela.
+  const registro = vouchers.find((v) => v.codigo === voucher.codigo)
+  if ((registro?.status ?? voucher.status) !== 'Disponível') {
     throw new ErroVoucher('O voucher não está mais disponível para cancelamento.', 409)
   }
+  if (registro) registrarMudanca(registro, 'Cancelado', 'Cancelado pelo administrador.')
   return { ...voucher, status: 'Cancelado' }
 }

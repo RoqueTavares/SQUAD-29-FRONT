@@ -1,5 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
-import { listarHistoricoVoucher, listarVouchersPorCliente, obterVoucherPorCodigo } from '../services/vouchers.service'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  cancelarVoucher,
+  listarHistoricoVoucher,
+  listarVouchers,
+  listarVouchersPorCliente,
+  obterVoucherPorCodigo,
+  validarVoucher,
+} from '../services/vouchers.service'
+
+/** F24: o filtro de status vai para a API, por isso entra na chave. */
+export function useVouchers(status?: string) {
+  return useQuery({
+    queryKey: ['vouchers', 'lista', status ?? 'todos'],
+    queryFn: () => listarVouchers(status),
+  })
+}
 
 export function useVouchersDoCliente(clienteId: string, status?: string) {
   return useQuery({
@@ -22,5 +37,18 @@ export function useHistoricoVoucher(codigo: string) {
     queryKey: ['vouchers', 'historico', codigo],
     queryFn: () => listarHistoricoVoucher(codigo),
     enabled: !!codigo,
+  })
+}
+
+/** F19: o "Aplicar" do checkout (POST /vouchers/validar, sem resgatar). */
+export function useValidarVoucher() {
+  return useMutation({ mutationFn: validarVoucher })
+}
+
+export function useCancelarVoucher() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: cancelarVoucher,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['vouchers'] }),
   })
 }
