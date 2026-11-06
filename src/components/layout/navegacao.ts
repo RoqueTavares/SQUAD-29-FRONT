@@ -5,8 +5,10 @@ import {
   Ticket,
   ShoppingCart,
   Store,
+  Flag,
   Radio,
   Gift,
+  History,
   type LucideIcon,
 } from 'lucide-react'
 import type { PapelUsuario } from '@/types'
@@ -62,8 +64,20 @@ export const MENU_INTERNO: SecaoMenu[] = [
     titulo: 'Cadastros',
     itens: [
       { to: '/lojas', label: 'Lojas', icon: Store, papeis: ['admin', 'gestor'] },
+      { to: '/bandeiras', label: 'Bandeiras', icon: Flag, papeis: ['admin', 'gestor'] },
       { to: '/canais', label: 'Canais', icon: Radio, papeis: ['admin', 'gestor'] },
       { to: '/tipos-beneficio', label: 'Tipos de Benefício', icon: Gift, papeis: ['admin', 'gestor'] },
+    ],
+  },
+  {
+    titulo: 'Administração',
+    itens: [
+      {
+        to: '/historico-operacoes',
+        label: 'Histórico de operações',
+        icon: History,
+        papeis: ['admin'],
+      },
     ],
   },
 ]

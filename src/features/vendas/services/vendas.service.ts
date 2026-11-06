@@ -1,11 +1,20 @@
-import { marcarVoucherComoUtilizado, validarVoucher } from '@/features/vouchers/services/vouchers.service'
-import { mensagemDoMotivo } from '@/features/vouchers/motivos'
+import { avaliarEResgatarVoucher } from '@/features/vouchers/services/vouchers.service'
 import type { RegistrarCompraDto, TransacaoCompra } from '../types'
 
-// MOCK: backend ainda não expõe nenhum endpoint do Serviço de Vendas (ver
-// docs/CONTEXTO_SISTEMA.md do repositório SQUAD-29-BACK — só há scaffolding de pastas para
-// Vendas). Quando existir, trocar o corpo desta função por
-// `api.post<TransacaoCompra>('/vendas', dados)`, mantendo a mesma assinatura.
+// MOCK: backend ainda não expõe o `TransacoesController` real (branch `feat/b28-b32` do
+// SQUAD-29-BACK, ainda não mergeada em `developer`). Quando existir, trocar o corpo desta
+// função por `api.post<TransacaoCompra>('/transacoes', dados)`, mantendo a mesma assinatura.
+// Contrato real: `POST /api/v1/transacoes` SEMPRE responde 201 (mesmo com voucher rejeitado —
+// a rejeição vem dentro de `Voucher.Motivos`, não como erro HTTP). O resgate do voucher é
+// resolvido por `avaliarEResgatarVoucher` (ver src/features/vouchers/services/vouchers.service.ts
+// — é lá que ficam os códigos de teste simulando cada motivo de rejeição do Q06).
+//
+// Dois pontos do checklist Q05 (US003) NÃO são simuláveis aqui porque ainda não existe nenhuma
+// branch de backend que os defina: idempotência por "venda_id" (não existe esse campo em
+// `RegistrarTransacaoRequest`, em nenhuma branch) e autenticação por chave de API (a branch
+// `feat/b25-api-key-vendas` é independente da `feat/b28-b32` — nenhuma delas chegou a mergear a
+// outra, então o `TransacoesController` real hoje exige papel Administrador/Gestor via JWT, não
+// chave de API). Ambos seguem como pendência de backend, não de frontend.
 let transacoes: TransacaoCompra[] = []
 
 function aguardar(ms = 500) {
@@ -19,39 +28,38 @@ function gerarId() {
 export async function registrarCompra(dados: RegistrarCompraDto): Promise<TransacaoCompra> {
   await aguardar()
 
-  const valorItens = dados.itens.reduce((total, item) => total + item.quantidade * item.valor_unitario, 0)
-  const id = gerarId()
+  const valorTotal = dados.itens.reduce((total, item) => total + item.quantidade * item.valor_unitario, 0)
 
-  // O voucher já foi validado no checkout, mas a venda valida de novo (como o backend fará): entre
-  // o "Aplicar" e o "Finalizar" ele pode ter sido usado em outra compra.
-  let voucherId: string | null = null
-  let desconto = 0
-  if (dados.voucher_codigo) {
-    const resultado = await validarVoucher({
-      codigo: dados.voucher_codigo,
-      cliente_id: dados.cliente_id,
-      loja_id: dados.loja_id,
-      canal_id: dados.canal_id,
-      valor_compra: valorItens,
-    })
-    if (!resultado.aprovado) throw new Error(mensagemDoMotivo(resultado.motivos[0]))
-    voucherId = resultado.voucher_id
-    desconto = resultado.desconto
-    marcarVoucherComoUtilizado(voucherId, id)
-  }
+  const codigoVoucher = dados.voucher_codigo?.trim() || null
+  const resultadoVoucher = codigoVoucher
+    ? avaliarEResgatarVoucher({
+        codigo: codigoVoucher,
+        clienteId: dados.cliente_id,
+        canalId: dados.canal_id,
+        valorTotal,
+      })
+    : null
+
+  const desconto = resultadoVoucher?.desconto ?? 0
 
   const nova: TransacaoCompra = {
-    id,
+    id: gerarId(),
     cliente_id: dados.cliente_id,
     loja_id: dados.loja_id,
     canal_id: dados.canal_id,
-    voucher_id: voucherId,
-    valor_total: Math.round((valorItens - desconto) * 100) / 100,
+    data_compra: new Date().toISOString(),
+    status: 'Concluída',
+    valor_total: valorTotal,
     desconto,
-    data_transacao: new Date().toISOString(),
+    valor_final: valorTotal - desconto,
+    voucher: resultadoVoucher
+      ? { codigo: resultadoVoucher.codigo, aceito: resultadoVoucher.aceito, motivos: resultadoVoucher.motivos }
+      : null,
     itens: dados.itens,
   }
 
+  // As três situações do Q05 ("com voucher válido, com voucher inválido e sem voucher") ficam
+  // gravadas igual — a compra nunca é rejeitada por causa do voucher, só o campo `voucher` muda.
   transacoes = [...transacoes, nova]
   return nova
 }

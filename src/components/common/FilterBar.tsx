@@ -34,7 +34,7 @@ export function FilterBar({ onApply, onClear, showClear, children }: FilterBarPr
           type="button"
           onClick={onClear}
           disabled={!showClear}
-          className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-500 transition-all hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-500"
+          className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-400 transition-all hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-400"
         >
           Limpar filtros
         </button>

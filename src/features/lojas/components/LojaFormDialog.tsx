@@ -5,9 +5,8 @@ import { Modal } from '@/components/common/Modal'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
-import { useAtualizarLoja, useCriarLoja } from '@/hooks/useCadastros'
+import { useAtualizarLoja, useBandeiras, useCriarLoja } from '@/hooks/useCadastros'
 import {
-  GRUPOS_LOJAS_MOCK,
   lojaFormSchema,
   STATUS_LOJA_SUGERIDOS,
   type Loja,
@@ -26,6 +25,7 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
   const { showToast } = useToast()
   const criarLoja = useCriarLoja()
   const atualizarLoja = useAtualizarLoja()
+  const { data: bandeiras = [] } = useBandeiras()
   const emEdicao = !!loja
 
   const {
@@ -78,14 +78,14 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
         </div>
 
         <div>
-          <FieldLabel>Grupo de lojas</FieldLabel>
+          <FieldLabel>Bandeira</FieldLabel>
           <select className={selectClass} {...register('grupo_lojas_id')}>
             <option value="" disabled>
-              Selecione um grupo
+              Selecione uma bandeira
             </option>
-            {GRUPOS_LOJAS_MOCK.map((grupo) => (
-              <option key={grupo.id} value={grupo.id}>
-                {grupo.nome}
+            {bandeiras.map((bandeira) => (
+              <option key={bandeira.id} value={bandeira.id}>
+                {bandeira.nome}
               </option>
             ))}
           </select>
@@ -118,7 +118,7 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-50"
           >
             Cancelar
           </button>

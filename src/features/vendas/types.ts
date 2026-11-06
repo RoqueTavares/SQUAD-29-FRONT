@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { MotivoVoucher } from '@/features/vouchers/types'
 
 export interface TransacaoItem {
   produto_id: string
@@ -7,17 +8,29 @@ export interface TransacaoItem {
   valor_unitario: number
 }
 
+/**
+ * Espelha `VoucherAplicadoResponse` real (`TransacoesController`, branch `feat/b28-b32` do
+ * SQUAD-29-BACK — ainda não mergeada em `developer`): o voucher nunca derruba a compra com erro —
+ * vem sempre dentro da resposta 201, aceito ou rejeitado com os motivos.
+ */
+export interface VoucherAplicado {
+  codigo: string
+  aceito: boolean
+  motivos: MotivoVoucher[]
+}
+
+/** Espelha `TransacaoResponse` real. */
 export interface TransacaoCompra {
   id: string
   cliente_id: string
   loja_id: string
   canal_id: string
-  voucher_id: string | null
-  /** Valor já com o desconto do voucher aplicado. */
+  data_compra: string
+  status: string
   valor_total: number
-  /** 0 quando a compra não usou voucher. */
   desconto: number
-  data_transacao: string
+  valor_final: number
+  voucher: VoucherAplicado | null
   itens: TransacaoItem[]
 }
 
@@ -26,11 +39,11 @@ export const itemCompraFormSchema = z.object({
   produto_id: z.string().min(1, 'Selecione um produto'),
   descricao: z.string().min(1, 'Informe a descrição do item'),
   quantidade: z.coerce
-    .number({ invalid_type_error: 'Informe uma quantidade' })
+    .number<number>({ error: 'Informe uma quantidade' })
     .int('Quantidade deve ser um número inteiro')
     .min(1, 'Quantidade mínima é 1'),
   valor_unitario: z.coerce
-    .number({ invalid_type_error: 'Informe um valor' })
+    .number<number>({ error: 'Informe um valor' })
     .min(0.01, 'Informe um valor maior que zero'),
 })
 
@@ -38,11 +51,13 @@ export const novaTransacaoFormSchema = z.object({
   cliente_id: z.string().min(1, 'Identifique o cliente pelo CPF antes de continuar'),
   loja_id: z.string().min(1, 'Selecione a loja'),
   canal_id: z.string().min(1, 'Selecione o canal'),
+  voucher_codigo: z.string().optional(),
   itens: z.array(itemCompraFormSchema).min(1, 'Adicione ao menos um item à compra'),
 })
 
 export type ItemCompraFormValues = z.infer<typeof itemCompraFormSchema>
 export type NovaTransacaoFormValues = z.infer<typeof novaTransacaoFormSchema>
+export type NovaTransacaoFormInput = z.input<typeof novaTransacaoFormSchema>
 
 export interface RegistrarCompraDto {
   cliente_id: string

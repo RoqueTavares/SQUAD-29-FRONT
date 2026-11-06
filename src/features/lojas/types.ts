@@ -1,17 +1,7 @@
 import { z } from 'zod'
 
-export interface GrupoLojasOpcao {
-  id: string
-  nome: string
-}
-
-// PLACEHOLDER: Grupo_Lojas ainda não tem cadastro próprio no squad (fora do escopo de
-// F04 — CRUD Lojas). Lista fixa só para preencher o seletor até existir um CRUD real.
-export const GRUPOS_LOJAS_MOCK: GrupoLojasOpcao[] = [
-  { id: 'grupo-1', nome: 'Grupo Centro-Sul' },
-  { id: 'grupo-2', nome: 'Grupo Norte-Nordeste' },
-  { id: 'grupo-3', nome: 'Grupo Franquias' },
-]
+// F22: o seletor de grupo de lojas (bandeira) agora usa o cadastro real de `src/features/bandeiras`
+// (via `useBandeiras()`) — o placeholder `GRUPOS_LOJAS_MOCK` que existia aqui foi removido.
 
 // Status provisório: o backend (LojasController/CriarLojaRequest, SQUAD-29-BACK) modela
 // `status` como texto livre ("TODO: valores em definição pelo time"), não como um enum
@@ -29,7 +19,7 @@ export interface Loja {
 
 export const lojaFormSchema = z.object({
   nome: z.string().min(1, 'Informe o nome da loja'),
-  grupo_lojas_id: z.string().min(1, 'Selecione um grupo de lojas'),
+  grupo_lojas_id: z.string().min(1, 'Selecione uma bandeira'),
   cnpj: z.string().optional(),
   status: z.string().min(1, 'Selecione um status'),
 })

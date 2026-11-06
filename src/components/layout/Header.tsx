@@ -18,7 +18,7 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
       <button
         type="button"
         onClick={onAbrirMenu}
-        className="rounded-md p-2 text-[#475569] hover:bg-slate-100 lg:hidden"
+        className="rounded-md p-2 text-[#94A3B8] hover:bg-slate-100 lg:hidden"
         aria-label="Abrir menu"
       >
         <Menu className="h-5 w-5" />
@@ -33,11 +33,11 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
                 {i > 0 && <li className="text-slate-300">/</li>}
                 <li className="truncate">
                   {item.to && !ultimo ? (
-                    <Link to={item.to} className="text-[#64748B] hover:text-[#155DFC]">
+                    <Link to={item.to} className="text-[#94A3B8] hover:text-[#2563EB]">
                       {item.label}
                     </Link>
                   ) : (
-                    <span className={ultimo ? 'font-semibold text-[#0F172A]' : 'text-[#64748B]'}>
+                    <span className={ultimo ? 'font-semibold text-[#0F172A]' : 'text-[#94A3B8]'}>
                       {item.label}
                     </span>
                   )}
@@ -54,7 +54,7 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
           type="search"
           placeholder="Buscar parâmetros..."
           aria-label="Buscar"
-          className="w-56 rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          className="w-56 rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
         />
       </div>
 
@@ -69,7 +69,7 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
           'rounded-lg border p-2 transition-colors',
           cliente
             ? 'border-green-200 bg-green-50 text-green-700 hover:bg-green-100'
-            : 'border-slate-200 bg-white text-[#475569] hover:bg-slate-50'
+            : 'border-slate-200 bg-white text-[#94A3B8] hover:bg-slate-50'
         )}
       >
         <IdCard className="h-4 w-4" />
@@ -77,7 +77,7 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
 
       <button
         type="button"
-        className="relative rounded-lg border border-slate-200 bg-white p-2 text-[#475569] hover:bg-slate-50"
+        className="relative rounded-lg border border-slate-200 bg-white p-2 text-[#94A3B8] hover:bg-slate-50"
         aria-label="Notificações"
       >
         <Bell className="h-4 w-4" />
