@@ -8,14 +8,14 @@ import { formatarCpf } from '@/lib/cpf'
 import { cn } from '@/lib/utils'
 import { CartaoVoucher } from '../components/CartaoVoucher'
 import { RestricoesVoucherDetalhe } from '../components/RestricoesVoucherDetalhe'
-import { useVouchersDoCliente } from '../hooks/useVouchers'
+import { useMeusVouchers } from '../hooks/useVouchers'
 import type { StatusVoucher } from '../types'
 
 const PAGE_SIZE = 4
 
 const ABAS: Array<{ status?: StatusVoucher; rotulo: string }> = [
   { rotulo: 'Todos' },
-  { status: 'Disponivel', rotulo: 'Disponíveis' },
+  { status: 'Disponível', rotulo: 'Disponíveis' },
   { status: 'Utilizado', rotulo: 'Utilizados' },
   { status: 'Expirado', rotulo: 'Expirados' },
   { status: 'Cancelado', rotulo: 'Cancelados' },
@@ -48,7 +48,7 @@ export default function MeusVouchersPage() {
     setPage(1)
   }, [clienteId])
 
-  const { data, isLoading, isError, error, refetch } = useVouchersDoCliente(clienteId, {
+  const { data, isLoading, isError, error, refetch } = useMeusVouchers(clienteId, {
     status,
     page,
     pageSize: PAGE_SIZE,
@@ -161,7 +161,7 @@ export default function MeusVouchersPage() {
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
             {vouchers.map((voucher) => (
               <CartaoVoucher key={voucher.id} {...voucher}>
-                <RestricoesVoucherDetalhe restricoes={voucher.restricoes} />
+                {voucher.restricoes && <RestricoesVoucherDetalhe restricoes={voucher.restricoes} />}
               </CartaoVoucher>
             ))}
           </div>

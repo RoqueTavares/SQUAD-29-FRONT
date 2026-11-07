@@ -21,7 +21,12 @@ export function RestricoesVoucherDetalhe({ restricoes }: { restricoes: Restricoe
   const nomesCanais = restricoes.canal_ids.map(
     (id) => canais.find((canal) => canal.id === id)?.nome ?? `Canal ${id}`
   )
-  const { valor_minimo: valorMinimo, limite_por_cliente: limite } = restricoes
+  const {
+    valor_minimo: valorMinimo,
+    limite_uso_cliente: limite,
+    data_inicio_validade: inicio,
+    data_fim_validade: fim,
+  } = restricoes
 
   return (
     <div className="mt-3 border-t border-slate-100 pt-3">
@@ -45,8 +50,13 @@ export function RestricoesVoucherDetalhe({ restricoes }: { restricoes: Restricoe
             {nomesCanais.length > 0 ? nomesCanais.join(', ') : 'Todos os canais'}
           </Linha>
           <Linha rotulo="Período de uso">
-            {formatDateOnly(restricoes.data_inicio_validade)}
-            {restricoes.data_fim_validade && ` até ${formatDateOnly(restricoes.data_fim_validade)}`}
+            {inicio && fim
+              ? `${formatDateOnly(inicio)} até ${formatDateOnly(fim)}`
+              : inicio
+                ? `A partir de ${formatDateOnly(inicio)}`
+                : fim
+                  ? `Até ${formatDateOnly(fim)}`
+                  : 'Sem período definido'}
           </Linha>
         </dl>
       )}

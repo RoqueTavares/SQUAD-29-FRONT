@@ -45,7 +45,7 @@ export default function PerfilPage() {
     <div className="max-w-4xl mx-auto">
       <button
         onClick={() => navigate(-1)}
-        className="flex items-center gap-2 text-[#475569] hover:text-[#155DFC] mb-6 transition-colors"
+        className="flex items-center gap-2 text-[#94A3B8] hover:text-[#2563EB] mb-6 transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
         Voltar
@@ -58,16 +58,16 @@ export default function PerfilPage() {
           {/* Foto de Perfil */}
           <div className="flex flex-col items-center">
             <div className="relative">
-              <div className="h-32 w-32 rounded-full bg-[#CBE1FF] flex items-center justify-center overflow-hidden border-4 border-[#155DFC]">
+              <div className="h-32 w-32 rounded-full bg-[#CBE1FF] flex items-center justify-center overflow-hidden border-4 border-[#2563EB]">
                 {previewFoto ? (
                   <img src={previewFoto} alt="Foto de perfil" className="h-full w-full object-cover" />
                 ) : (
-                  <User className="h-16 w-16 text-[#155DFC]" />
+                  <User className="h-16 w-16 text-[#2563EB]" />
                 )}
               </div>
               <label
                 htmlFor="foto"
-                className="absolute bottom-0 right-0 h-8 w-8 bg-[#155DFC] rounded-full flex items-center justify-center cursor-pointer hover:bg-[#0F4BD8] transition-colors"
+                className="absolute bottom-0 right-0 h-8 w-8 bg-[#2563EB] rounded-full flex items-center justify-center cursor-pointer hover:bg-[#1D4ED8] transition-colors"
               >
                 <Camera className="h-4 w-4 text-white" />
               </label>
@@ -79,14 +79,14 @@ export default function PerfilPage() {
                 className="hidden"
               />
             </div>
-            <p className="text-sm text-[#475569] mt-4">Clique para alterar a foto</p>
+            <p className="text-sm text-[#94A3B8] mt-4">Clique para alterar a foto</p>
           </div>
 
           {/* Formulário */}
           <div className="flex-1 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
+                <label className="block text-sm font-medium text-[#94A3B8] mb-2">
                   Nome
                 </label>
                 <input
@@ -94,11 +94,11 @@ export default function PerfilPage() {
                   name="nome"
                   value={formData.nome}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent text-[#0F172A]"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
+                <label className="block text-sm font-medium text-[#94A3B8] mb-2">
                   Sobrenome
                 </label>
                 <input
@@ -106,21 +106,21 @@ export default function PerfilPage() {
                   name="sobrenome"
                   value={formData.sobrenome}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent text-[#0F172A]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
+                <label className="block text-sm font-medium text-[#94A3B8] mb-2">
                   Gênero
                 </label>
                 <select
                   name="genero"
                   value={formData.genero}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent text-[#0F172A]"
                 >
                   <option value="Feminino">Feminino</option>
                   <option value="Masculino">Masculino</option>
@@ -129,14 +129,14 @@ export default function PerfilPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
+                <label className="block text-sm font-medium text-[#94A3B8] mb-2">
                   Estado
                 </label>
                 <select
                   name="estado"
                   value={formData.estado}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent text-[#0F172A]"
                 >
                   {ESTADOS_BRASIL.map(estado => (
                     <option key={estado} value={estado}>{estado}</option>
@@ -146,7 +146,7 @@ export default function PerfilPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#475569] mb-2">
+              <label className="block text-sm font-medium text-[#94A3B8] mb-2">
                 E-mail
               </label>
               <input
@@ -154,12 +154,12 @@ export default function PerfilPage() {
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent text-[#0F172A]"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#475569] mb-2">
+              <label className="block text-sm font-medium text-[#94A3B8] mb-2">
                 Contato
               </label>
               <input
@@ -167,14 +167,14 @@ export default function PerfilPage() {
                 name="contato"
                 value={formData.contato}
                 onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent text-[#0F172A]"
               />
             </div>
 
             <div className="flex justify-end pt-4">
               <button
                 onClick={handleSave}
-                className="flex items-center gap-2 bg-[#155DFC] text-white px-6 py-2 rounded-md hover:bg-[#0F4BD8] transition-colors font-medium"
+                className="flex items-center gap-2 bg-[#2563EB] text-white px-6 py-2 rounded-md hover:bg-[#1D4ED8] transition-colors font-medium"
               >
                 <Save className="h-4 w-4" />
                 Salvar Alterações

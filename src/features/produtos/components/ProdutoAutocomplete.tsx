@@ -53,10 +53,10 @@ export function ProdutoAutocomplete({ onSelecionar }: ProdutoAutocompleteProps) 
                 className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-blue-50"
               >
                 <span className="truncate">
-                  <span className="font-medium text-slate-800">{produto.nome}</span>{' '}
+                  <span className="font-medium text-slate-900">{produto.nome}</span>{' '}
                   <span className="text-slate-400">— {produto.codigo}</span>
                 </span>
-                <span className="flex-shrink-0 font-medium text-slate-600">
+                <span className="flex-shrink-0 font-medium text-slate-900">
                   {formatCurrency(produto.preco)}
                 </span>
               </button>

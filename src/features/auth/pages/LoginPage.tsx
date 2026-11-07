@@ -48,7 +48,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen">
-      <div className="relative hidden w-1/2 flex-col justify-center overflow-hidden bg-[#155DFC] px-16 text-white lg:flex">
+      <div className="relative hidden w-1/2 flex-col justify-center overflow-hidden bg-[#2563EB] px-16 text-white lg:flex">
         <div className="pointer-events-none absolute -left-16 -top-16 h-72 w-72 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute bottom-0 right-0 h-96 w-96 rounded-full bg-white/10" />
 
@@ -85,19 +85,19 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="flex w-full flex-1 items-center justify-center bg-[#F8FAFC] px-6 py-12">
+      <div className="flex w-full flex-1 items-center justify-center bg-[#CBE1FF] px-6 py-12">
         <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#CBE1FF]">
-              <Ticket className="h-7 w-7 text-[#155DFC]" />
+              <Ticket className="h-7 w-7 text-[#2563EB]" />
             </div>
             <h2 className="text-lg font-bold text-slate-900">Bem-vindo de volta!</h2>
-            <p className="mt-1 text-sm text-slate-500">Faça login para acessar sua conta.</p>
+            <p className="mt-1 text-sm text-slate-400">Faça login para acessar sua conta.</p>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-700">
+              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-slate-900">
                 E-mail
               </label>
               <input
@@ -105,7 +105,7 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 placeholder="seu@email.com"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 {...register('email')}
               />
               {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
@@ -113,7 +113,7 @@ export default function LoginPage() {
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="senha" className="block text-sm font-medium text-slate-700">
+                <label htmlFor="senha" className="block text-sm font-medium text-slate-900">
                   Senha
                 </label>
                 <button
@@ -129,7 +129,7 @@ export default function LoginPage() {
                 type="password"
                 autoComplete="current-password"
                 placeholder="digite aqui a sua senha"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 {...register('senha')}
               />
               {errors.senha && <p className="mt-1 text-xs text-red-600">{errors.senha.message}</p>}
@@ -144,7 +144,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-[#155DFC] py-2.5 text-sm font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#0F4BD8] disabled:opacity-60"
+              className="w-full rounded-lg bg-[#2563EB] py-2.5 text-sm font-semibold uppercase tracking-wide text-white transition-colors hover:bg-[#1D4ED8] disabled:opacity-60"
             >
               {isSubmitting ? 'Entrando…' : 'Entrar'}
             </button>

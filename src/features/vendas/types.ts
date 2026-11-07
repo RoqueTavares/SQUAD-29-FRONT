@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { MotivoRecusa, VoucherGerado } from '@/features/vouchers/types'
+import type { MotivoVoucher, VoucherGerado } from '@/features/vouchers/types'
 
 export interface TransacaoItem {
   produto_id: string
@@ -8,29 +8,31 @@ export interface TransacaoItem {
   valor_unitario: number
 }
 
-/** Resultado do voucher informado na compra. Rejeitado não impede o registro da compra. */
-export interface VoucherDaCompra {
+/**
+ * Espelha `VoucherAplicadoResponse` real (`TransacoesController`, branch `feat/b28-b32` do
+ * SQUAD-29-BACK — ainda não mergeada em `developer`): o voucher nunca derruba a compra com erro —
+ * vem sempre dentro da resposta 201, aceito ou rejeitado com os motivos.
+ */
+export interface VoucherAplicado {
   codigo: string
   aceito: boolean
-  /** Vazio quando o voucher foi aceito. */
-  motivos: MotivoRecusa[]
+  motivos: MotivoVoucher[]
 }
 
+/** Espelha `TransacaoResponse` real. */
 export interface TransacaoCompra {
   id: string
   cliente_id: string
   loja_id: string
   canal_id: string
-  /** null quando a compra não informou voucher. */
-  voucher: VoucherDaCompra | null
-  /** Soma dos itens, antes do desconto. */
+  data_compra: string
+  status: string
   valor_total: number
-  /** 0 quando a compra não usou voucher ou ele foi rejeitado. */
   desconto: number
   valor_final: number
-  data_transacao: string
+  voucher: VoucherAplicado | null
   itens: TransacaoItem[]
-  /** Vouchers que o cliente ganhou por esta compra. */
+  /** Vouchers que a compra gerou para o cliente (F20). */
   vouchers_gerados: VoucherGerado[]
 }
 
@@ -39,11 +41,11 @@ export const itemCompraFormSchema = z.object({
   produto_id: z.string().min(1, 'Selecione um produto'),
   descricao: z.string().min(1, 'Informe a descrição do item'),
   quantidade: z.coerce
-    .number({ invalid_type_error: 'Informe uma quantidade' })
+    .number<number>({ error: 'Informe uma quantidade' })
     .int('Quantidade deve ser um número inteiro')
     .min(1, 'Quantidade mínima é 1'),
   valor_unitario: z.coerce
-    .number({ invalid_type_error: 'Informe um valor' })
+    .number<number>({ error: 'Informe um valor' })
     .min(0.01, 'Informe um valor maior que zero'),
 })
 
@@ -51,11 +53,13 @@ export const novaTransacaoFormSchema = z.object({
   cliente_id: z.string().min(1, 'Identifique o cliente pelo CPF antes de continuar'),
   loja_id: z.string().min(1, 'Selecione a loja'),
   canal_id: z.string().min(1, 'Selecione o canal'),
+  voucher_codigo: z.string().optional(),
   itens: z.array(itemCompraFormSchema).min(1, 'Adicione ao menos um item à compra'),
 })
 
 export type ItemCompraFormValues = z.infer<typeof itemCompraFormSchema>
 export type NovaTransacaoFormValues = z.infer<typeof novaTransacaoFormSchema>
+export type NovaTransacaoFormInput = z.input<typeof novaTransacaoFormSchema>
 
 export interface RegistrarCompraDto {
   cliente_id: string

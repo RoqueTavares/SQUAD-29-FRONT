@@ -7,7 +7,7 @@ import { formatarCpf } from '@/lib/cpf'
 import { cn, formatDateOnly } from '@/lib/utils'
 import { useVouchers } from '../hooks/useVouchers'
 import { StatusVoucherBadge } from '../status'
-import { ROTULO_STATUS_VOUCHER, STATUS_VOUCHER, type StatusVoucher } from '../types'
+import { STATUS_VOUCHER, type StatusVoucher } from '../types'
 
 const PAGE_SIZE = 8
 
@@ -16,7 +16,10 @@ function LinhaCarregando() {
     <tr className="border-b border-slate-50">
       {[24, 48, 36, 24, 24, 20, 16].map((largura, i) => (
         <td key={i} className={i === 0 ? 'px-6 py-4' : 'px-4 py-4'}>
-          <div className="h-4 animate-pulse rounded bg-slate-100" style={{ width: `${largura * 4}px` }} />
+          <div
+            className="h-4 animate-pulse rounded bg-slate-100"
+            style={{ width: `${largura * 4}px` }}
+          />
         </td>
       ))}
     </tr>
@@ -34,7 +37,7 @@ export default function VouchersPage() {
       !termo ||
       v.codigo.toLowerCase().includes(termo) ||
       v.cliente.nome.toLowerCase().includes(termo) ||
-      v.campanha.nome.toLowerCase().includes(termo)
+      v.campanha_nome.toLowerCase().includes(termo)
   )
 
   const { page, setPage, totalPages, pageData } = usePagination(filtrados, PAGE_SIZE)
@@ -49,7 +52,7 @@ export default function VouchersPage() {
 
   const abas: Array<{ valor: StatusVoucher | undefined; rotulo: string }> = [
     { valor: undefined, rotulo: 'Todos' },
-    ...STATUS_VOUCHER.map((s) => ({ valor: s, rotulo: ROTULO_STATUS_VOUCHER[s] })),
+    ...STATUS_VOUCHER.map((s) => ({ valor: s, rotulo: s })),
   ]
 
   return (
@@ -100,7 +103,7 @@ export default function VouchersPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-4">
           <h2 className="text-sm font-semibold text-slate-800">
-            {status ? `Vouchers — ${ROTULO_STATUS_VOUCHER[status]}` : 'Todos os vouchers'}
+            {status ? `Vouchers — ${status}` : 'Todos os vouchers'}
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
             {isLoading
@@ -146,11 +149,14 @@ export default function VouchersPage() {
                 {isLoading
                   ? Array.from({ length: 4 }, (_, i) => <LinhaCarregando key={i} />)
                   : pageData.map((v) => (
-                      <tr key={v.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
+                      <tr
+                        key={v.id}
+                        className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30"
+                      >
                         <td className="px-6 py-4 font-mono text-sm font-semibold text-slate-800">
                           {v.codigo}
                         </td>
-                        <td className="px-4 py-4 text-sm text-slate-700">{v.campanha.nome}</td>
+                        <td className="px-4 py-4 text-sm text-slate-700">{v.campanha_nome}</td>
                         <td className="px-4 py-4">
                           <p className="text-sm text-slate-700">{v.cliente.nome}</p>
                           <p className="text-xs text-slate-400">{formatarCpf(v.cliente.cpf)}</p>
@@ -159,14 +165,14 @@ export default function VouchersPage() {
                           {formatDateOnly(v.data_geracao)}
                         </td>
                         <td className="px-4 py-4 text-sm text-slate-700">
-                          {v.data_fim_validade ? formatDateOnly(v.data_fim_validade) : 'Sem prazo'}
+                          {v.data_validade ? formatDateOnly(v.data_validade) : 'Sem prazo'}
                         </td>
                         <td className="px-4 py-4">
                           <StatusVoucherBadge status={v.status} />
                         </td>
                         <td className="px-6 py-4 text-right">
                           <Link
-                            to={`/vouchers/${v.id}`}
+                            to={`/vouchers/${encodeURIComponent(v.codigo)}`}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
                           >
                             <Eye size={13} />

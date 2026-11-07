@@ -5,7 +5,7 @@ import { getErrorMessage } from '@/lib/api-error'
 import { formatarCpf } from '@/lib/cpf'
 import { cn, formatDateOnly } from '@/lib/utils'
 import { StatusVoucherBadge } from '@/features/vouchers/status'
-import { ROTULO_STATUS_VOUCHER, STATUS_VOUCHER } from '@/features/vouchers/types'
+import { STATUS_VOUCHER } from '@/features/vouchers/types'
 import { useVouchersDaCampanha } from '../hooks/useVouchersDaCampanha'
 
 const PAGE_SIZE = 5
@@ -58,7 +58,7 @@ export function VouchersDaCampanha({ campanhaId, campanhaNome }: VouchersDaCampa
                       : 'border-slate-100 text-slate-400'
                   )}
                 >
-                  {ROTULO_STATUS_VOUCHER[status]}: <span className="font-semibold">{quantidade}</span>
+                  {status}: <span className="font-semibold">{quantidade}</span>
                 </span>
               )
             })}
@@ -119,14 +119,14 @@ export function VouchersDaCampanha({ campanhaId, campanhaNome }: VouchersDaCampa
                       </td>
                       <td className="px-4 py-4 text-sm text-slate-700">{formatDateOnly(voucher.data_geracao)}</td>
                       <td className="px-4 py-4 text-sm text-slate-700">
-                        {voucher.data_fim_validade ? formatDateOnly(voucher.data_fim_validade) : 'Sem prazo'}
+                        {voucher.data_validade ? formatDateOnly(voucher.data_validade) : 'Sem prazo'}
                       </td>
                       <td className="px-4 py-4">
                         <StatusVoucherBadge status={voucher.status} />
                       </td>
                       <td className="px-6 py-4 text-right">
                         <Link
-                          to={`/vouchers/${voucher.id}`}
+                          to={`/vouchers/${voucher.codigo}`}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
                         >
                           <Eye size={13} />

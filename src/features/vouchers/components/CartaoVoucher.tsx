@@ -2,14 +2,13 @@ import type { ReactNode } from 'react'
 import { useToast } from '@/components/common/ToastProvider'
 import { cn, formatDateOnly } from '@/lib/utils'
 import { StatusVoucherBadge } from '../status'
-import type { StatusVoucher } from '../types'
 
 interface CartaoVoucherProps {
   codigo: string
-  status: StatusVoucher
+  status: string
   campanha_nome: string
   beneficio: string
-  data_fim_validade: string | null
+  data_validade: string | null
   /** Conteúdo extra no fim do cartão (ex.: restrições de uso em "Meus Vouchers"). */
   children?: ReactNode
 }
@@ -32,12 +31,12 @@ export function CartaoVoucher({
   status,
   campanha_nome,
   beneficio,
-  data_fim_validade,
+  data_validade,
   children,
 }: CartaoVoucherProps) {
   const { showToast } = useToast()
   // Só o voucher que ainda pode ser usado fica em destaque.
-  const disponivel = status === 'Disponivel'
+  const disponivel = status === 'Disponível'
 
   const copiarCodigo = async () => {
     try {
@@ -74,7 +73,7 @@ export function CartaoVoucher({
         </div>
 
         <p className="mt-3 text-xs text-slate-500">
-          {data_fim_validade ? `Válido até ${formatDateOnly(data_fim_validade)}` : 'Sem data de validade'}
+          {data_validade ? `Válido até ${formatDateOnly(data_validade)}` : 'Sem data de validade'}
         </p>
 
         {children}

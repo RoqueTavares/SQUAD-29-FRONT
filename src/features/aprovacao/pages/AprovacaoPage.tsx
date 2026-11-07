@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ClipboardCheck, Eye, Search } from 'lucide-react'
+import { ArrowUpRight, Eye, Search } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
+import { ScreenState } from '@/components/common/ScreenState'
 import { FilterBar } from '@/components/common/FilterBar'
 import { iniciais } from '@/components/layout/navegacao'
 import { getErrorMessage } from '@/lib/api-error'
@@ -25,20 +26,8 @@ function formatarId(id: string) {
   return /^\d+$/.test(id) ? id.padStart(4, '0') : id.slice(0, 8)
 }
 
-function LinhaCarregando() {
-  return (
-    <tr className="border-b border-slate-50">
-      {[48, 32, 28, 24, 24, 16].map((largura, i) => (
-        <td key={i} className={i === 0 ? 'px-6 py-4' : 'px-4 py-4'}>
-          <div className="h-4 animate-pulse rounded bg-slate-100" style={{ width: `${largura * 4}px` }} />
-        </td>
-      ))}
-    </tr>
-  )
-}
-
 export default function AprovacaoPage() {
-  const { data: solicitacoes = [], isLoading, isError, error } = useSolicitacoes()
+  const { data: solicitacoes = [], isLoading, isFetching, isError, error, refetch } = useSolicitacoes()
 
   const [busca, setBusca] = useState('')
   const [statusRascunho, setStatusRascunho] = useState<string>(STATUS_PADRAO)
@@ -86,7 +75,7 @@ export default function AprovacaoPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Fila de aprovação</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-400">
           Revise as solicitações de campanha enviadas pelos administradores.
         </p>
       </div>
@@ -98,7 +87,7 @@ export default function AprovacaoPage() {
             type="button"
             onClick={() => filtrarPorStatus(status)}
             className={cn(
-              'flex items-center gap-2.5 rounded-xl border bg-white px-4 py-2.5 text-sm text-slate-600 shadow-sm transition-all hover:border-blue-200',
+              'flex items-center gap-2.5 rounded-xl border bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm transition-all hover:border-blue-200',
               filtroStatus === status ? 'border-blue-300 ring-2 ring-blue-500/15' : 'border-slate-200/80'
             )}
           >
@@ -126,7 +115,7 @@ export default function AprovacaoPage() {
               setBusca(e.target.value)
               setPage(1)
             }}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
 
@@ -134,7 +123,7 @@ export default function AprovacaoPage() {
           value={statusRascunho}
           onChange={(e) => setStatusRascunho(e.target.value)}
           aria-label="Filtrar por status"
-          className="min-w-44 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          className="min-w-44 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         >
           <option value="">Todos os status</option>
           {STATUS_SOLICITACAO.map((status) => (
@@ -147,7 +136,7 @@ export default function AprovacaoPage() {
 
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="border-b border-slate-100 px-6 py-4">
-          <h2 className="text-sm font-semibold text-slate-800">Solicitações</h2>
+          <h2 className="text-sm font-semibold text-slate-900">Solicitações</h2>
           <p className="mt-0.5 text-xs text-slate-400">
             {isLoading
               ? 'Carregando…'
@@ -155,27 +144,30 @@ export default function AprovacaoPage() {
           </p>
         </div>
 
-        {isError ? (
-          <div className="px-6 py-16 text-center text-sm text-red-500">
-            {getErrorMessage(error, 'Não foi possível carregar as solicitações.')}
-          </div>
-        ) : !isLoading && pageData.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <ClipboardCheck size={36} className="mx-auto mb-3 text-slate-300" />
-            {filtroStatus === STATUS_PADRAO && !busca ? (
-              <>
-                <p className="text-sm font-medium text-slate-500">Nenhuma solicitação pendente</p>
-                <p className="mt-1 text-xs text-slate-400">
-                  Quando um administrador enviar uma campanha para aprovação, ela aparece aqui.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm font-medium text-slate-500">Nenhuma solicitação encontrada</p>
-                <p className="mt-1 text-xs text-slate-400">Tente ajustar a busca ou o filtro de status.</p>
-              </>
-            )}
-          </div>
+        {isLoading ? (
+          <ScreenState type="loading" title="Carregando solicitações…" />
+        ) : isError ? (
+          <ScreenState
+            type="error"
+            title="Não foi possível carregar as solicitações"
+            description={getErrorMessage(error)}
+            onRetry={() => void refetch()}
+            retrying={isFetching}
+          />
+        ) : pageData.length === 0 ? (
+          <ScreenState
+            type="empty"
+            title={
+              filtroStatus === STATUS_PADRAO && !busca
+                ? 'Nenhuma solicitação pendente'
+                : 'Nenhuma solicitação encontrada'
+            }
+            description={
+              filtroStatus === STATUS_PADRAO && !busca
+                ? 'Quando um administrador enviar uma campanha para aprovação, ela aparece aqui.'
+                : 'Tente ajustar a busca ou o filtro de status.'
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px]">
@@ -186,7 +178,7 @@ export default function AprovacaoPage() {
                       <th
                         key={titulo}
                         className={cn(
-                          'py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500',
+                          'py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-400',
                           i === 0 ? 'px-6' : 'px-4'
                         )}
                       >
@@ -194,18 +186,16 @@ export default function AprovacaoPage() {
                       </th>
                     )
                   )}
-                  <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Ações
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {isLoading
-                  ? Array.from({ length: 3 }, (_, i) => <LinhaCarregando key={i} />)
-                  : pageData.map((s) => (
+                {pageData.map((s) => (
                       <tr key={s.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
                         <td className="px-6 py-4">
-                          <p className="text-sm font-semibold text-slate-800">{s.campanha_nome}</p>
+                          <p className="text-sm font-semibold text-slate-900">{s.campanha_nome}</p>
                           <p className="mt-0.5 text-xs text-slate-400">
                             ID #{formatarId(s.campanha_id)}
                           </p>
@@ -215,14 +205,14 @@ export default function AprovacaoPage() {
                             <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-[11px] font-semibold text-blue-700">
                               {iniciais(s.administrador_nome)}
                             </span>
-                            <span className="text-sm text-slate-700">{s.administrador_nome}</span>
+                            <span className="text-sm text-slate-900">{s.administrador_nome}</span>
                           </div>
                         </td>
                         <td className="px-4 py-4">
-                          <p className="text-sm text-slate-700">{formatDateOnly(s.periodo_inicio)}</p>
+                          <p className="text-sm text-slate-900">{formatDateOnly(s.periodo_inicio)}</p>
                           <p className="text-xs text-slate-400">{formatDateOnly(s.periodo_fim)}</p>
                         </td>
-                        <td className="px-4 py-4 text-sm text-slate-700">
+                        <td className="px-4 py-4 text-sm text-slate-900">
                           {formatDateOnly(s.data_solicitacao)}
                         </td>
                         <td className="px-4 py-4">
@@ -249,7 +239,7 @@ export default function AprovacaoPage() {
                             // Decididas abrem o detalhe só para leitura, com a decisão e a justificativa.
                             <Link
                               to={`/aprovacao/${s.id}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-900 transition-all hover:border-blue-200 hover:text-blue-600"
                             >
                               <Eye size={13} />
                               Ver detalhes
@@ -257,7 +247,7 @@ export default function AprovacaoPage() {
                           )}
                         </td>
                       </tr>
-                    ))}
+                ))}
               </tbody>
             </table>
           </div>
@@ -265,7 +255,7 @@ export default function AprovacaoPage() {
 
         {!isLoading && !isError && filtradas.length > 0 && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-6 py-4">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Exibindo {primeiro}–{ultimo} de {filtradas.length}{' '}
               {filtradas.length === 1 ? 'solicitação' : 'solicitações'}
             </p>
@@ -276,7 +266,7 @@ export default function AprovacaoPage() {
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
                   aria-label="Página anterior"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ‹
                 </button>
@@ -287,7 +277,7 @@ export default function AprovacaoPage() {
                     onClick={() => setPage(p)}
                     className={cn(
                       'flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition-all',
-                      p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'
+                      p === page ? 'bg-blue-600 text-white' : 'text-slate-900 hover:bg-slate-200'
                     )}
                   >
                     {p}
@@ -298,7 +288,7 @@ export default function AprovacaoPage() {
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
                   aria-label="Próxima página"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
                 >
                   ›
                 </button>

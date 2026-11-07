@@ -103,10 +103,70 @@ features/<nome>/
 | `/campanhas` | Lista de campanhas |
 | `/campanhas/nova` | Criar nova campanha |
 | `/campanhas/:id` | Detalhes / editar campanha |
+| `/campanhas/:id/desempenho` | Indicadores consolidados de desempenho da campanha |
 | `/aprovacao` | Solicitações de publicação pendentes |
 | `/aprovacao/:id` | Revisar e aprovar/rejeitar solicitação |
 | `/vouchers` | Consulta de vouchers |
+| `/vouchers/:id` | Detalhes do voucher |
 | `/vendas/nova` | Registrar compra e validar voucher |
+| `/historico-operacoes` | Histórico de operações (somente Administrador) |
+
+### Desempenho da campanha (US008)
+
+No detalhe da campanha, abra **Desempenho** para consultar os indicadores durante a vigência ou
+depois do encerramento. A tela consulta `GET /campanhas/{id}/desempenho` e espera o seguinte
+contrato JSON:
+
+```json
+{
+  "vouchers_gerados": 10,
+  "vouchers_utilizados": 4,
+  "vouchers_expirados": 2,
+  "clientes_contemplados": 7
+}
+```
+
+- **Gerados:** total de vouchers vinculados à campanha, inclusive cancelados.
+- **Utilizados:** vouchers com status `Utilizado` ou `Resgatado`.
+- **Expirados:** vouchers com status `Expirado`.
+- **Clientes contemplados:** total informado pelo endpoint para a campanha consultada.
+- **Taxa de utilização:** vouchers utilizados ÷ vouchers gerados × 100; zero quando não há vouchers.
+
+O front valida o formato e a consistência dos indicadores, calcula a taxa de utilização e permite
+buscar os dados novamente pelo botão **Atualizar**. O cache é separado pelo ID da campanha.
+
+**Dependência de integração:** a branch principal do SQUAD-29-BACK consultada em 31/10/2026 ainda
+não possui endpoint/controller de vouchers ou desempenho. Portanto, o front está ligado ao contrato
+acima, mas a consulta real exige que o backend implemente `GET /campanhas/{id}/desempenho` com
+contagens atualizadas, incluindo campanhas encerradas. Sem esse endpoint, a API retorna erro; a tela
+não substitui a resposta por números fictícios.
+
+### Histórico de operações
+
+O item **Histórico de operações** aparece apenas para o perfil Administrador e a rota
+`/historico-operacoes` também é protegida por perfil. A tela lista as operações da mais recente
+para a mais antiga, com filtros por entidade, tipo de operação e período, além de paginação local
+de 10 registros.
+
+O front espera `GET /logs-operacoes` retornar um array JSON neste formato:
+
+```json
+[
+  {
+    "id": "op-123",
+    "data_operacao": "2026-10-31T12:15:00Z",
+    "operacao": "Campanha atualizada",
+    "entidade": "Campanha",
+    "entidade_id": "cmp-456",
+    "responsavel": "Nome do administrador"
+  }
+]
+```
+
+**Dependência de integração:** o SQUAD-29-BACK contém a entidade `LogOperacao`, mas a branch
+principal consultada em 31/10/2026 não possui endpoint/controller de consulta de logs. A listagem
+real exige implementar `GET /logs-operacoes` com os campos acima, incluindo o nome do responsável.
+Até lá, a tela apresenta o erro da API e oferece nova tentativa, sem criar registros fictícios.
 
 ---
 

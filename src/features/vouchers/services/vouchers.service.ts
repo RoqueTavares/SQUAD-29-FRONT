@@ -1,308 +1,502 @@
 import { obterUsuario } from '@/lib/sessao'
 import { temPapel } from '@/features/auth/perfis'
+import { obterCliente } from '@/features/clientes/services/clientes.service'
+import { formatCurrency } from '@/lib/utils'
 import type { PaginatedResponse } from '@/types'
 import type {
-  MotivoRecusa,
+  CampanhaOrigemVoucher,
+  MotivoVoucher,
+  RestricoesVoucher,
   ResultadoValidacaoVoucher,
-  StatusVoucher,
   ValidarVoucherDto,
   VoucherDetalhe,
   VoucherDoCliente,
   VoucherGerado,
-  VoucherHistorico,
+  VoucherHistoricoEntrada,
   VoucherListaItem,
+  VoucherResumo,
 } from '../types'
 
-// MOCK: o SQUAD-29-BACK ainda não expõe nenhum endpoint de Voucher — nenhuma branch tem
-// controller de vouchers, só o modelo (Voucher, Voucher_Historico e o enum StatusVoucher da B23).
-// As funções abaixo simulam o contrato esperado; ao integrar, trocar o corpo por chamadas via
-// `api` (axios), mantendo as assinaturas:
-//   listarVouchers → GET  /vouchers?status=...
-//   obterVoucher   → GET  /vouchers/{id}
-//   validarVoucher → POST /vouchers/validar
-// O formato das respostas é uma suposição alinhada ao modelo da B23 e aos motivos do
-// ValidadorRestricoes (B16) — revisar com o time de backend quando os endpoints existirem.
+// MOCK: backend ainda não expõe o `VouchersController` (branch `feat/b28-b32` do
+// SQUAD-29-BACK, ainda não mergeada em `developer`). Quando existir, trocar o corpo das
+// funções de consulta por `api.get(...)`, mantendo as assinaturas. Este arquivo também concentra
+// a simulação do "resgate" do voucher (`avaliarEResgatarVoucher`), já que o backend real não tem
+// endpoint de resgate separado: o resgate acontece dentro do próprio `POST /transacoes`
+// (ver `src/features/vendas/services/vendas.service.ts`).
+//
+// Códigos de teste fixos para viabilizar o checklist de QA (Q06 — US006), cada um simulando um
+// motivo de rejeição diferente:
+//   VCH-APROVADO        -> aceito (cliente-1, sem restrição de canal/valor/limite)
+//   VCH-EXPIRADO        -> rejeitado: voucher expirado
+//   VCH-JA-UTILIZADO    -> rejeitado: voucher já utilizado
+//   VCH-OUTRO-CLIENTE   -> rejeitado: voucher pertence a outro cliente (cliente-2)
+//   VCH-VALOR-MINIMO    -> rejeitado se o total da compra for menor que R$ 500,00
+//   VCH-CANAL-INVALIDO  -> rejeitado se o canal escolhido não for "E-commerce" (id '1')
+//   VCH-LIMITE-CLIENTE  -> rejeitado: cliente-1 já atingiu o limite de uso desta campanha
+//   VCH-CANCELADO       -> rejeitado: voucher cancelado
+// Qualquer código no formato antigo "VCH-000" (dígitos) que não esteja na lista acima é aceito
+// direto, por compatibilidade com os exemplos já citados nas telas de Aprovação/Vouchers — mas
+// não fica rastreado no "Meu histórico" (não é um voucher seedado). Qualquer outro código não
+// reconhecido é tratado como "voucher não encontrado".
 
-interface CampanhaDoVoucher {
-  nome: string
-  beneficio: string
-  desconto: { tipo: 'percentual' | 'valor'; valor: number }
-  /** RestricaoCampanha.ValorMinimo — null = sem mínimo. */
-  valor_minimo: number | null
-  /** Ids de canais.service.ts aceitos pela campanha — vazio = todos os canais. */
-  canais: string[]
-}
-
-// Ids e nomes iguais aos de campanhas.service.ts, para a lista bater com a tela de campanhas.
-const CAMPANHAS: Record<string, CampanhaDoVoucher> = {
-  '1': {
-    nome: 'Retenção de Clientes de Alto Valor',
-    beneficio: '20% OFF',
-    desconto: { tipo: 'percentual', valor: 20 },
-    valor_minimo: 100,
-    canais: ['1', '2', '3'],
-  },
-  '2': {
-    nome: 'Promoção de Boas-vindas',
-    beneficio: 'R$ 30 OFF',
-    desconto: { tipo: 'valor', valor: 30 },
-    valor_minimo: 150,
-    canais: ['1', '2'],
-  },
-  '5': {
-    nome: 'Dia das Mães',
-    beneficio: 'R$ 50 OFF',
-    desconto: { tipo: 'valor', valor: 50 },
-    valor_minimo: 200,
-    canais: [],
-  },
-  '6': {
-    nome: 'Promoção de Aniversário',
-    beneficio: '15% OFF',
-    desconto: { tipo: 'percentual', valor: 15 },
-    valor_minimo: null,
-    canais: [],
-  },
-  '7': {
-    nome: 'Cyber Monday',
-    beneficio: 'R$ 80 OFF',
-    desconto: { tipo: 'valor', valor: 80 },
-    valor_minimo: 300,
-    canais: ['1', '5'],
-  },
-}
-
-// Mesmos clientes de clientes.service.ts (o checkout identifica o cliente por lá).
-const CLIENTES: Record<string, { nome: string; cpf: string }> = {
-  'cliente-1': { nome: 'João Silva', cpf: '11144477735' },
-  'cliente-2': { nome: 'Ana Oliveira', cpf: '22255588846' },
-  'cliente-3': { nome: 'Carla Souza', cpf: '33366699957' },
-  'cliente-4': { nome: 'Marcos Pereira', cpf: '44477711107' },
-}
-
-interface VoucherMock {
+interface RegistroVoucherInterno {
   id: string
   codigo: string
-  status: StatusVoucher
-  campanha_id: string
+  status: string
   cliente_id: string
   data_geracao: string
-  data_fim_validade: string | null
+  data_validade: string | null
   data_utilizacao: string | null
-  historico: VoucherHistorico[]
+  campanha: CampanhaOrigemVoucher
+  restricoes: RestricoesVoucher | null
+  usosRegistradosPorCliente: Record<string, number>
 }
-
-function evento(
-  id: string,
-  anterior: StatusVoucher | null,
-  novo: StatusVoucher,
-  data: string,
-  extras: Partial<Pick<VoucherHistorico, 'origem' | 'usuario_nome' | 'observacao'>> = {}
-): VoucherHistorico {
-  return {
-    id,
-    status_anterior: anterior,
-    status_novo: novo,
-    data_evento: data,
-    origem: extras.origem ?? 'Sistema',
-    usuario_nome: extras.usuario_nome ?? null,
-    observacao: extras.observacao ?? null,
-  }
-}
-
-let vouchers: VoucherMock[] = [
-  {
-    id: '1',
-    codigo: 'VCH-001',
-    status: 'Disponivel',
-    campanha_id: '1',
-    cliente_id: 'cliente-1',
-    data_geracao: '2026-10-02T13:15:00Z',
-    data_fim_validade: '2026-12-31T23:59:59Z',
-    data_utilizacao: null,
-    historico: [evento('1-1', null, 'Disponivel', '2026-10-02T13:15:00Z')],
-  },
-  {
-    id: '2',
-    codigo: 'VCH-002',
-    status: 'Disponivel',
-    campanha_id: '2',
-    cliente_id: 'cliente-2',
-    data_geracao: '2026-10-05T17:40:00Z',
-    data_fim_validade: '2026-11-30T23:59:59Z',
-    data_utilizacao: null,
-    historico: [evento('2-1', null, 'Disponivel', '2026-10-05T17:40:00Z')],
-  },
-  {
-    id: '3',
-    codigo: 'VCH-003',
-    status: 'Utilizado',
-    campanha_id: '1',
-    cliente_id: 'cliente-3',
-    data_geracao: '2026-10-03T12:00:00Z',
-    data_fim_validade: '2026-12-31T23:59:59Z',
-    data_utilizacao: '2026-10-14T19:42:00Z',
-    historico: [
-      evento('3-1', null, 'Disponivel', '2026-10-03T12:00:00Z'),
-      evento('3-2', 'Disponivel', 'Utilizado', '2026-10-14T19:42:00Z', {
-        origem: 'Venda',
-        usuario_nome: 'Ricardo Lima',
-        observacao: 'Usado na venda 7f3a91c2.',
-      }),
-    ],
-  },
-  {
-    id: '4',
-    codigo: 'VCH-004',
-    status: 'Expirado',
-    campanha_id: '5',
-    cliente_id: 'cliente-4',
-    data_geracao: '2026-05-05T11:00:00Z',
-    data_fim_validade: '2026-05-12T23:59:59Z',
-    data_utilizacao: null,
-    historico: [
-      evento('4-1', null, 'Disponivel', '2026-05-05T11:00:00Z'),
-      evento('4-2', 'Disponivel', 'Expirado', '2026-05-13T03:00:00Z', {
-        observacao: 'Prazo de validade encerrado.',
-      }),
-    ],
-  },
-  {
-    id: '5',
-    codigo: 'VCH-005',
-    status: 'Cancelado',
-    campanha_id: '6',
-    cliente_id: 'cliente-1',
-    data_geracao: '2026-09-15T14:20:00Z',
-    data_fim_validade: '2026-09-22T23:59:59Z',
-    data_utilizacao: null,
-    historico: [
-      evento('5-1', null, 'Disponivel', '2026-09-15T14:20:00Z'),
-      evento('5-2', 'Disponivel', 'Cancelado', '2026-09-16T12:05:00Z', {
-        origem: 'Administrador',
-        usuario_nome: 'Bruna Costa',
-        observacao: 'Voucher gerado em duplicidade.',
-      }),
-    ],
-  },
-  {
-    id: '6',
-    codigo: 'VCH-006',
-    status: 'Disponivel',
-    campanha_id: '7',
-    cliente_id: 'cliente-2',
-    data_geracao: '2026-10-28T15:30:00Z',
-    data_fim_validade: '2026-12-02T23:59:59Z',
-    data_utilizacao: null,
-    historico: [evento('6-1', null, 'Disponivel', '2026-10-28T15:30:00Z')],
-  },
-  {
-    id: '7',
-    codigo: 'VCH-007',
-    status: 'Utilizado',
-    campanha_id: '1',
-    cliente_id: 'cliente-4',
-    data_geracao: '2026-10-08T10:10:00Z',
-    data_fim_validade: '2026-12-31T23:59:59Z',
-    data_utilizacao: '2026-10-21T20:05:00Z',
-    historico: [
-      evento('7-1', null, 'Disponivel', '2026-10-08T10:10:00Z'),
-      evento('7-2', 'Disponivel', 'Utilizado', '2026-10-21T20:05:00Z', {
-        origem: 'Venda',
-        usuario_nome: 'Bruna Costa',
-        observacao: 'Usado na venda 2b8e44d0.',
-      }),
-    ],
-  },
-  {
-    id: '8',
-    codigo: 'VCH-008',
-    status: 'Expirado',
-    campanha_id: '2',
-    cliente_id: 'cliente-3',
-    data_geracao: '2026-08-01T12:00:00Z',
-    data_fim_validade: '2026-08-31T23:59:59Z',
-    data_utilizacao: null,
-    historico: [
-      evento('8-1', null, 'Disponivel', '2026-08-01T12:00:00Z'),
-      evento('8-2', 'Disponivel', 'Expirado', '2026-09-01T03:00:00Z', {
-        observacao: 'Prazo de validade encerrado.',
-      }),
-    ],
-  },
-]
 
 function aguardar(ms = 400) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/**
- * US009/US010: voucher disponível com a validade vencida é apresentado como Expirado, igual à regra
- * de validarVoucher, para as telas não divergirem. Na integração, esse status já virá da API.
- */
-function statusAtual(voucher: VoucherMock): StatusVoucher {
-  const vencido = voucher.data_fim_validade !== null && voucher.data_fim_validade < new Date().toISOString()
-  return voucher.status === 'Disponivel' && vencido ? 'Expirado' : voucher.status
+function gerarId() {
+  return Math.random().toString(36).slice(2, 10)
 }
 
-function paraLista(voucher: VoucherMock): VoucherListaItem {
+const CAMPANHA_PADRAO: CampanhaOrigemVoucher = {
+  id: '1',
+  nome: 'Retenção de Clientes de Alto Valor',
+  descricao: '20% de desconto para clientes de alto valor.',
+  data_inicio: '2026-10-01',
+  data_fim: '2026-12-31',
+  tipo_beneficio: 'Percentual',
+  unidade_valor: 'Percentual',
+  valor_beneficio: 10,
+}
+
+let vouchers: RegistroVoucherInterno[] = [
+  {
+    id: gerarId(),
+    codigo: 'VCH-APROVADO',
+    status: 'Disponível',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-10-05T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: null, limite_uso_cliente: null, data_inicio_validade: '2026-10-01', data_fim_validade: '2026-12-31', canal_ids: [] },
+    usosRegistradosPorCliente: {},
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-EXPIRADO',
+    status: 'Expirado',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-01-05T10:00:00Z',
+    data_validade: '2026-02-01T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: null, limite_uso_cliente: null, data_inicio_validade: '2026-01-01', data_fim_validade: '2026-02-01', canal_ids: [] },
+    usosRegistradosPorCliente: {},
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-JA-UTILIZADO',
+    status: 'Utilizado',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-09-01T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: '2026-09-10T15:30:00Z',
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: null, limite_uso_cliente: null, data_inicio_validade: '2026-09-01', data_fim_validade: '2026-12-31', canal_ids: [] },
+    usosRegistradosPorCliente: {},
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-OUTRO-CLIENTE',
+    status: 'Disponível',
+    cliente_id: 'cliente-2',
+    data_geracao: '2026-10-05T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: null, limite_uso_cliente: null, data_inicio_validade: '2026-10-01', data_fim_validade: '2026-12-31', canal_ids: [] },
+    usosRegistradosPorCliente: {},
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-VALOR-MINIMO',
+    status: 'Disponível',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-10-05T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: 500, limite_uso_cliente: null, data_inicio_validade: '2026-10-01', data_fim_validade: '2026-12-31', canal_ids: [] },
+    usosRegistradosPorCliente: {},
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-CANAL-INVALIDO',
+    status: 'Disponível',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-10-05T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    // '1' = canal "E-commerce" (ver src/features/canais/services/canais.service.ts) — só esse canal é aceito.
+    restricoes: { valor_minimo: null, limite_uso_cliente: null, data_inicio_validade: '2026-10-01', data_fim_validade: '2026-12-31', canal_ids: ['1'] },
+    usosRegistradosPorCliente: {},
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-LIMITE-CLIENTE',
+    status: 'Disponível',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-10-05T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: null, limite_uso_cliente: 1, data_inicio_validade: '2026-10-01', data_fim_validade: '2026-12-31', canal_ids: [] },
+    // cliente-1 já usou 1 voucher desta campanha antes — já está no limite.
+    usosRegistradosPorCliente: { 'cliente-1': 1 },
+  },
+  {
+    id: gerarId(),
+    codigo: 'VCH-CANCELADO',
+    status: 'Cancelado',
+    cliente_id: 'cliente-1',
+    data_geracao: '2026-10-05T10:00:00Z',
+    data_validade: '2026-12-31T23:59:59Z',
+    data_utilizacao: null,
+    campanha: CAMPANHA_PADRAO,
+    restricoes: { valor_minimo: null, limite_uso_cliente: null, data_inicio_validade: '2026-10-01', data_fim_validade: '2026-12-31', canal_ids: [] },
+    usosRegistradosPorCliente: {},
+  },
+]
+
+function entradaHistorico(
+  codigo: string,
+  anterior: string | null,
+  novo: string,
+  data: string,
+  responsavel: string | null,
+  observacao: string | null
+): VoucherHistoricoEntrada {
   return {
-    id: voucher.id,
-    codigo: voucher.codigo,
-    status: statusAtual(voucher),
-    campanha: { id: voucher.campanha_id, nome: CAMPANHAS[voucher.campanha_id].nome },
-    cliente: { id: voucher.cliente_id, ...CLIENTES[voucher.cliente_id] },
-    data_geracao: voucher.data_geracao,
-    data_fim_validade: voucher.data_fim_validade,
-    data_utilizacao: voucher.data_utilizacao,
+    id: gerarId(),
+    voucher_codigo: codigo,
+    status_anterior: anterior,
+    status_novo: novo,
+    data_alteracao: data,
+    responsavel,
+    observacao,
   }
 }
 
-// Simula o 403 da API: a consulta de vouchers e do histórico é só de Administrador e Gestor. A rota
-// já barra o Cliente, mas a API não pode depender disso.
-function exigirAcessoAosVouchers() {
+// Linha do tempo do seed: todo voucher nasce Disponível; os que já mudaram ganham a segunda entrada.
+const MUDANCA_DO_SEED: Record<string, (v: RegistroVoucherInterno) => [string, string | null, string]> = {
+  Utilizado: (v) => [v.data_utilizacao ?? v.data_geracao, 'Bruna Costa', 'Resgatado em uma compra.'],
+  Expirado: (v) => [v.data_validade ?? v.data_geracao, null, 'Prazo de validade encerrado.'],
+  Cancelado: (v) => [
+    new Date(Date.parse(v.data_geracao) + 86_400_000).toISOString(),
+    'Bruna Costa',
+    'Cancelado pelo administrador.',
+  ],
+}
+
+let historico: VoucherHistoricoEntrada[] = vouchers.flatMap((v) => {
+  const geracao = entradaHistorico(v.codigo, null, 'Disponível', v.data_geracao, null, 'Voucher gerado.')
+  const mudanca = MUDANCA_DO_SEED[v.status]
+  if (!mudanca) return [geracao]
+  const [data, responsavel, observacao] = mudanca(v)
+  return [geracao, entradaHistorico(v.codigo, 'Disponível', v.status, data, responsavel, observacao)]
+})
+
+function registrarMudanca(registro: RegistroVoucherInterno, novo: string, observacao: string) {
+  const agora = new Date().toISOString()
+  // Responsável é quem está logado (na API, o usuário do token).
+  historico = [
+    ...historico,
+    entradaHistorico(registro.codigo, registro.status, novo, agora, obterUsuario()?.nome ?? null, observacao),
+  ]
+  registro.status = novo
+  return agora
+}
+
+/**
+ * US009/US010: voucher disponível com a validade vencida é tratado como Expirado nas listas e no
+ * resgate, para as telas não divergirem da validação. Na integração, esse status já virá da API.
+ */
+function statusAtual(v: RegistroVoucherInterno): string {
+  const vencido = v.data_validade !== null && v.data_validade < new Date().toISOString()
+  return v.status === 'Disponível' && vencido ? 'Expirado' : v.status
+}
+
+function paraResumo(v: RegistroVoucherInterno): VoucherResumo {
+  return {
+    id: v.id,
+    codigo: v.codigo,
+    status: statusAtual(v),
+    campanha_id: v.campanha.id,
+    campanha_nome: v.campanha.nome,
+    data_geracao: v.data_geracao,
+    data_validade: v.data_validade,
+    data_utilizacao: v.data_utilizacao,
+  }
+}
+
+function paraDetalhe(v: RegistroVoucherInterno): VoucherDetalhe {
+  return {
+    id: v.id,
+    codigo: v.codigo,
+    status: statusAtual(v),
+    cliente_id: v.cliente_id,
+    data_geracao: v.data_geracao,
+    data_validade: v.data_validade,
+    data_utilizacao: v.data_utilizacao,
+    campanha: v.campanha,
+    restricoes: v.restricoes,
+  }
+}
+
+/**
+ * F24: lista geral para o Administrador/Gestor, filtrada por status e mais recentes primeiro. A API
+ * real ainda não tem essa rota (só a lista por cliente abaixo); o nome do cliente vem de
+ * `GET /clientes/{id}`.
+ */
+export async function listarVouchers(status?: string): Promise<VoucherListaItem[]> {
+  await aguardar()
+  // Simula o 403 da API: a consulta geral é só de Administrador e Gestor.
   if (!temPapel(obterUsuario(), 'admin', 'gestor')) {
     throw new Error('Você não tem permissão para consultar vouchers.')
   }
-}
-
-/** Mais recentes primeiro. Sem `status`, devolve todos. */
-export async function listarVouchers(status?: StatusVoucher): Promise<VoucherListaItem[]> {
-  await aguardar()
-  exigirAcessoAosVouchers()
-  return vouchers
-    .filter((voucher) => !status || statusAtual(voucher) === status)
+  const filtrados = vouchers
+    .filter((v) => !status || statusAtual(v) === status)
     .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
-    .map(paraLista)
+  return Promise.all(
+    filtrados.map(async (v) => {
+      const cliente = await obterCliente(v.cliente_id)
+      return {
+        ...paraResumo(v),
+        cliente: { id: v.cliente_id, nome: cliente?.nome ?? 'Cliente não encontrado', cpf: cliente?.cpf ?? '' },
+      }
+    })
+  )
 }
 
-/** Retorna `null` quando o voucher não existe (a tela mostra "não encontrado"). */
-export async function obterVoucher(id: string): Promise<VoucherDetalhe | null> {
+/** `GET /clientes/{clienteId}/vouchers?status=` — lista paginada (aqui, sem paginação real: lista completa). */
+export async function listarVouchersPorCliente(clienteId: string, status?: string): Promise<VoucherResumo[]> {
   await aguardar()
-  exigirAcessoAosVouchers()
-  const voucher = vouchers.find((v) => v.id === id)
-  if (!voucher) return null
+  return vouchers
+    .filter((v) => v.cliente_id === clienteId)
+    .filter((v) => !status || statusAtual(v) === status)
+    .map(paraResumo)
+}
+
+/** `GET /vouchers/{codigo}`. Retorna `null` quando o código não existe (tela mostra "não encontrado"). */
+export async function obterVoucherPorCodigo(codigo: string): Promise<VoucherDetalhe | null> {
+  await aguardar()
+  const encontrado = vouchers.find((v) => v.codigo.toLowerCase() === codigo.trim().toLowerCase())
+  return encontrado ? paraDetalhe(encontrado) : null
+}
+
+/** Histórico de status do voucher (Q06: "Histórico registra a mudança"). */
+export async function listarHistoricoVoucher(codigo: string): Promise<VoucherHistoricoEntrada[]> {
+  await aguardar()
+  return historico.filter((h) => h.voucher_codigo.toLowerCase() === codigo.trim().toLowerCase())
+}
+
+export interface AvaliarVoucherInput {
+  codigo: string
+  clienteId: string
+  canalId: string
+  valorTotal: number
+}
+
+export interface ResultadoAvaliacaoVoucher {
+  codigo: string
+  aceito: boolean
+  motivos: MotivoVoucher[]
+  /** Valor do desconto já calculado em R$ (0 quando rejeitado). */
+  desconto: number
+}
+
+const PADRAO_VCH_NUMERICO = /^VCH-\d+$/i
+
+function calcularDesconto(campanha: CampanhaOrigemVoucher, valorTotal: number): number {
+  if (campanha.unidade_valor === 'Percentual' && campanha.valor_beneficio) {
+    return Number(((valorTotal * campanha.valor_beneficio) / 100).toFixed(2))
+  }
+  if (campanha.unidade_valor === 'Valor fixo' && campanha.valor_beneficio) {
+    return Math.min(campanha.valor_beneficio, valorTotal)
+  }
+  return 0
+}
+
+/**
+ * As mesmas checagens servem ao "Aplicar" do checkout (`validarVoucher`, sem resgatar) e à compra
+ * (`avaliarEResgatarVoucher`, que resgata). Não altera nada.
+ */
+function verificarVoucher({ codigo, clienteId, canalId, valorTotal }: AvaliarVoucherInput) {
+  const codigoNormalizado = codigo.trim()
+  const registro = vouchers.find((v) => v.codigo.toLowerCase() === codigoNormalizado.toLowerCase())
+
+  if (!registro) {
+    if (PADRAO_VCH_NUMERICO.test(codigoNormalizado)) {
+      // Compatibilidade com os exemplos antigos ("VCH-001" etc.) usados nas telas de Aprovação —
+      // aceito direto, com um desconto padrão de 10%, mas sem rastreio de status/histórico.
+      return {
+        registro,
+        codigo: codigoNormalizado,
+        motivos: [] as MotivoVoucher[],
+        desconto: Number((valorTotal * 0.1).toFixed(2)),
+      }
+    }
+    return {
+      registro,
+      codigo: codigoNormalizado,
+      motivos: [{ codigo: 'VOUCHER_NAO_ENCONTRADO', mensagem: 'Voucher não encontrado.' }],
+      desconto: 0,
+    }
+  }
+
+  const motivos: MotivoVoucher[] = []
+
+  const status = statusAtual(registro)
+  if (status === 'Utilizado') {
+    motivos.push({ codigo: 'VOUCHER_JA_UTILIZADO', mensagem: 'Voucher já foi utilizado.' })
+  }
+  if (status === 'Expirado') {
+    motivos.push({ codigo: 'VOUCHER_EXPIRADO', mensagem: 'Voucher expirado.' })
+  }
+  if (status === 'Cancelado') {
+    motivos.push({ codigo: 'VOUCHER_CANCELADO', mensagem: 'Voucher cancelado.' })
+  }
+  if (registro.cliente_id !== clienteId) {
+    motivos.push({ codigo: 'VOUCHER_CLIENTE_DIVERGENTE', mensagem: 'Voucher pertence a outro cliente.' })
+  }
+  if (registro.restricoes?.valor_minimo && valorTotal < registro.restricoes.valor_minimo) {
+    motivos.push({
+      codigo: 'VALOR_ABAIXO_MINIMO',
+      mensagem: `Valor da compra abaixo do mínimo exigido (${registro.restricoes.valor_minimo.toFixed(2)}).`,
+    })
+  }
+  if (
+    registro.restricoes?.canal_ids &&
+    registro.restricoes.canal_ids.length > 0 &&
+    !registro.restricoes.canal_ids.includes(canalId)
+  ) {
+    motivos.push({ codigo: 'CANAL_NAO_PERMITIDO', mensagem: 'Canal não permitido para este voucher.' })
+  }
+  if (
+    registro.restricoes?.limite_uso_cliente != null &&
+    (registro.usosRegistradosPorCliente[clienteId] ?? 0) >= registro.restricoes.limite_uso_cliente
+  ) {
+    motivos.push({ codigo: 'LIMITE_CLIENTE_EXCEDIDO', mensagem: 'Cliente já atingiu o limite de uso desta campanha.' })
+  }
+
+  const desconto = motivos.length > 0 ? 0 : calcularDesconto(registro.campanha, valorTotal)
+  return { registro, codigo: registro.codigo, motivos, desconto }
+}
+
+/**
+ * Simula o resgate do voucher dentro da compra (não há endpoint de resgate separado no
+ * contrato real — ver `TransacoesController.Registrar`, que "valida, resgata e aplica o
+ * desconto" num único passo). Função SÍNCRONA de propósito: a checagem e a marcação do voucher
+ * como "Utilizado" precisam acontecer atomicamente (sem `await` no meio) para que, se duas
+ * compras citarem o mesmo código "ao mesmo tempo", a segunda sempre veja o status já alterado
+ * pela primeira — simulando o 409 de resgate concorrente do Q06 ao nível do resultado (aceito:
+ * false, motivo "já utilizado"), mesmo que aqui não exista um código de status HTTP real.
+ */
+function avaliarEResgatarVoucher(input: AvaliarVoucherInput): ResultadoAvaliacaoVoucher {
+  const { registro, codigo, motivos, desconto } = verificarVoucher(input)
+
+  if (motivos.length > 0) {
+    return { codigo, aceito: false, motivos, desconto: 0 }
+  }
+
+  if (registro) {
+    registro.data_utilizacao = registrarMudanca(registro, 'Utilizado', 'Resgatado em uma compra.')
+    registro.usosRegistradosPorCliente[input.clienteId] =
+      (registro.usosRegistradosPorCliente[input.clienteId] ?? 0) + 1
+    vouchers = vouchers.map((v) => (v.id === registro.id ? registro : v))
+  }
+
+  return { codigo, aceito: true, motivos: [], desconto }
+}
+
+export { avaliarEResgatarVoucher }
+
+/** `POST /vouchers/validar` (B27): o "Aplicar" do checkout. Valida e calcula o desconto sem resgatar. */
+export async function validarVoucher(dados: ValidarVoucherDto): Promise<ResultadoValidacaoVoucher> {
+  await aguardar()
+  const { registro, codigo, motivos, desconto } = verificarVoucher({
+    codigo: dados.codigo,
+    clienteId: dados.cliente_id,
+    canalId: dados.canal_id,
+    valorTotal: dados.valor_total,
+  })
+  const aprovado = motivos.length === 0
   return {
-    ...paraLista(voucher),
-    beneficio: CAMPANHAS[voucher.campanha_id].beneficio,
-    historico: [...voucher.historico],
+    aprovado,
+    codigo,
+    valor_total: dados.valor_total,
+    desconto,
+    valor_final: Number((dados.valor_total - desconto).toFixed(2)),
+    motivos,
+    beneficio:
+      aprovado && registro
+        ? { unidade_valor: registro.campanha.unidade_valor, valor_beneficio: registro.campanha.valor_beneficio }
+        : null,
   }
 }
 
-// Limite de uso por cliente de cada campanha (F21). null = sem limite.
-const LIMITE_POR_CLIENTE: Record<string, number | null> = { '1': 1, '2': 1, '5': 1, '6': 2, '7': null }
+export interface VoucherCancelavel {
+  id: string
+  codigo: string
+  status: string
+}
+
+export class ErroVoucher extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message)
+    this.name = 'ErroVoucher'
+  }
+}
+
+/** MOCK: o fluxo de vouchers ainda não está integrado ao backend. */
+export async function cancelarVoucher(voucher: VoucherCancelavel): Promise<VoucherCancelavel> {
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  // Confere o status atual (não o que a tela tinha): pode ter sido usado depois de carregar a tela.
+  const registro = vouchers.find((v) => v.codigo === voucher.codigo)
+  if ((registro?.status ?? voucher.status) !== 'Disponível') {
+    throw new ErroVoucher('O voucher não está mais disponível para cancelamento.', 409)
+  }
+  if (registro) registrarMudanca(registro, 'Cancelado', 'Cancelado pelo administrador.')
+  return { ...voucher, status: 'Cancelado' }
+}
+
+/** Texto do benefício da campanha para os cartões, ex.: "20% OFF" ou "R$ 30,00 OFF". */
+function textoBeneficio(campanha: CampanhaOrigemVoucher): string {
+  if (campanha.valor_beneficio == null) return campanha.tipo_beneficio
+  return campanha.unidade_valor === 'Percentual'
+    ? `${campanha.valor_beneficio}% OFF`
+    : `${formatCurrency(campanha.valor_beneficio)} OFF`
+}
 
 /**
- * Simula GET /clientes/{clienteId}/vouchers?status=...&page=...&pageSize=... (F21). Mais recentes
- * primeiro. A página pedida é ajustada à última que existe, porque a lista pode diminuir.
+ * F21: GET /clientes/{clienteId}/vouchers?status=...&page=...&pageSize=... com benefício e
+ * restrições para os cartões de "Meus Vouchers". Mais recentes primeiro. A página pedida é
+ * ajustada à última que existe, porque a lista pode diminuir.
  */
 export async function listarVouchersDoCliente(
   clienteId: string,
-  { status, page, pageSize }: { status?: StatusVoucher; page: number; pageSize: number }
+  { status, page, pageSize }: { status?: string; page: number; pageSize: number }
 ): Promise<PaginatedResponse<VoucherDoCliente>> {
   await aguardar()
   const doCliente = vouchers
-    .filter((voucher) => voucher.cliente_id === clienteId && (!status || statusAtual(voucher) === status))
+    .filter((v) => v.cliente_id === clienteId && (!status || statusAtual(v) === status))
     .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
 
   const ultimaPagina = Math.max(1, Math.ceil(doCliente.length / pageSize))
@@ -310,157 +504,51 @@ export async function listarVouchersDoCliente(
   const inicio = (pagina - 1) * pageSize
 
   return {
-    items: doCliente.slice(inicio, inicio + pageSize).map((voucher) => {
-      const campanha = CAMPANHAS[voucher.campanha_id]
-      return {
-        id: voucher.id,
-        codigo: voucher.codigo,
-        status: statusAtual(voucher),
-        campanha_nome: campanha.nome,
-        beneficio: campanha.beneficio,
-        data_fim_validade: voucher.data_fim_validade,
-        restricoes: {
-          valor_minimo: campanha.valor_minimo,
-          limite_por_cliente: LIMITE_POR_CLIENTE[voucher.campanha_id] ?? null,
-          canal_ids: campanha.canais,
-          data_inicio_validade: voucher.data_geracao,
-          data_fim_validade: voucher.data_fim_validade,
-        },
-      }
-    }),
+    items: doCliente.slice(inicio, inicio + pageSize).map((v) => ({
+      ...paraResumo(v),
+      beneficio: textoBeneficio(v.campanha),
+      restricoes: v.restricoes,
+    })),
     total: doCliente.length,
     page: pagina,
     pageSize,
   }
 }
 
-function recusa(codigo: string, mensagem: string): ResultadoValidacaoVoucher {
-  return { aprovado: false, motivos: [{ codigo, mensagem }] }
-}
-
-function calcularDesconto(campanha: CampanhaDoVoucher, valorCompra: number) {
-  const bruto =
-    campanha.desconto.tipo === 'percentual'
-      ? (valorCompra * campanha.desconto.valor) / 100
-      : campanha.desconto.valor
-  return Math.round(Math.min(bruto, valorCompra) * 100) / 100
-}
-
 /**
- * Situação do voucher (não encontrado, já usado, cancelado, expirado, de outro cliente) recusa
- * na hora, com um motivo só. Já as restrições da campanha (valor mínimo e canal) podem falhar
- * juntas e voltam todas, como no ValidadorRestricoes do backend.
+ * F20: simula a geração de voucher por compra elegível (motor de regras do backend). Usado só pelo
+ * mock de vendas.service.ts: o voucher entra na lista, ganha histórico e já pode ser usado em
+ * outra compra. Herda a campanha de origem de um voucher já existente dela, se houver.
  */
-export async function validarVoucher(dados: ValidarVoucherDto): Promise<ResultadoValidacaoVoucher> {
-  await aguardar()
-  const codigo = dados.codigo.trim().toUpperCase()
-  const voucher = vouchers.find((v) => v.codigo === codigo)
-
-  if (!voucher) return recusa('VOUCHER_NAO_ENCONTRADO', 'Voucher não encontrado.')
-  if (voucher.status === 'Utilizado')
-    return recusa('VOUCHER_JA_UTILIZADO', 'O voucher já foi utilizado.')
-  if (voucher.status === 'Cancelado') return recusa('VOUCHER_CANCELADO', 'O voucher foi cancelado.')
-  if (
-    voucher.status === 'Expirado' ||
-    (voucher.data_fim_validade !== null && voucher.data_fim_validade < new Date().toISOString())
-  ) {
-    return recusa('VOUCHER_EXPIRADO', 'O voucher está expirado.')
-  }
-  if (voucher.cliente_id !== dados.cliente_id) {
-    return recusa('VOUCHER_DE_OUTRO_CLIENTE', 'O voucher pertence a outro cliente.')
-  }
-
-  const campanha = CAMPANHAS[voucher.campanha_id]
-  const motivos: MotivoRecusa[] = []
-  if (campanha.valor_minimo !== null && dados.valor_compra < campanha.valor_minimo) {
-    motivos.push({
-      codigo: 'VALOR_MINIMO_NAO_ATENDIDO',
-      mensagem: 'O valor da compra é inferior ao valor mínimo exigido.',
-    })
-  }
-  if (campanha.canais.length > 0 && !campanha.canais.includes(dados.canal_id)) {
-    motivos.push({
-      codigo: 'CANAL_NAO_PERMITIDO',
-      mensagem: 'O canal informado não é permitido para esta campanha.',
-    })
-  }
-  if (motivos.length > 0) return { aprovado: false, motivos }
-
-  const desconto = calcularDesconto(campanha, dados.valor_compra)
-  return {
-    aprovado: true,
-    voucher_id: voucher.id,
-    codigo: voucher.codigo,
-    campanha_nome: campanha.nome,
-    beneficio: campanha.beneficio,
-    desconto,
-    valor_final: Math.round((dados.valor_compra - desconto) * 100) / 100,
-  }
-}
-
-/**
- * Simula a geração de voucher por compra elegível (motor de regras do backend). Usado só pelo mock
- * de vendas.service.ts: o voucher entra na lista e já pode ser usado em outra compra.
- */
-export function gerarVoucherDaCompra(
-  cliente: { id: string; nome: string; cpf: string },
-  campanhaId: string,
-  validade: string
-): VoucherGerado {
-  // Cliente cadastrado na hora não está na lista fixa: sem isso, a tela de Vouchers quebraria.
-  CLIENTES[cliente.id] = { nome: cliente.nome, cpf: cliente.cpf }
+export function gerarVoucherDaCompra(clienteId: string, campanhaId: string, validade: string): VoucherGerado {
   const agora = new Date().toISOString()
-  const numero = vouchers.length + 1
-  const novo: VoucherMock = {
-    id: String(numero),
-    codigo: `VCH-${String(numero).padStart(3, '0')}`,
-    status: 'Disponivel',
-    campanha_id: campanhaId,
-    cliente_id: cliente.id,
+  const campanha = vouchers.find((v) => v.campanha.id === campanhaId)?.campanha ?? CAMPANHA_PADRAO
+  const registro: RegistroVoucherInterno = {
+    id: gerarId(),
+    codigo: `VCH-${gerarId().slice(0, 6).toUpperCase()}`,
+    status: 'Disponível',
+    cliente_id: clienteId,
     data_geracao: agora,
-    data_fim_validade: validade,
+    data_validade: validade,
     data_utilizacao: null,
-    historico: [evento(`${numero}-1`, null, 'Disponivel', agora)],
+    campanha,
+    restricoes: {
+      valor_minimo: null,
+      limite_uso_cliente: null,
+      data_inicio_validade: agora.slice(0, 10),
+      data_fim_validade: validade.slice(0, 10),
+      canal_ids: [],
+    },
+    usosRegistradosPorCliente: {},
   }
-  vouchers = [...vouchers, novo]
+  vouchers = [...vouchers, registro]
+  historico = [...historico, entradaHistorico(registro.codigo, null, 'Disponível', agora, null, 'Voucher gerado por uma compra.')]
   return {
-    id: novo.id,
-    codigo: novo.codigo,
-    status: novo.status,
-    campanha_nome: CAMPANHAS[campanhaId].nome,
-    beneficio: CAMPANHAS[campanhaId].beneficio,
-    data_fim_validade: validade,
+    id: registro.id,
+    codigo: registro.codigo,
+    status: registro.status,
+    campanha_nome: campanha.nome,
+    beneficio: textoBeneficio(campanha),
+    data_validade: validade,
   }
-}
-
-/**
- * Simula o efeito da venda no backend: o voucher aceito passa para Utilizado e ganha um evento
- * no histórico. Usado só pelo mock de vendas.service.ts — na API real isso acontece no POST /vendas.
- */
-export function marcarVoucherComoUtilizado(voucherId: string, vendaId: string) {
-  const agora = new Date().toISOString()
-  vouchers = vouchers.map((voucher) =>
-    voucher.id !== voucherId
-      ? voucher
-      : {
-          ...voucher,
-          status: 'Utilizado',
-          data_utilizacao: agora,
-          historico: [
-            ...voucher.historico,
-            evento(
-              `${voucher.id}-${voucher.historico.length + 1}`,
-              voucher.status,
-              'Utilizado',
-              agora,
-              {
-                // Responsável é quem registrou a venda (na API, o usuário do token).
-                origem: 'Venda',
-                usuario_nome: obterUsuario()?.nome ?? null,
-                observacao: `Usado na venda ${vendaId}.`,
-              }
-            ),
-          ],
-        }
-  )
 }

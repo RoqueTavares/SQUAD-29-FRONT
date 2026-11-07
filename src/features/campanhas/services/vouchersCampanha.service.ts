@@ -5,5 +5,5 @@ import type { VoucherListaItem } from '@/features/vouchers/types'
 // Reaproveita a lista de vouchers para a tela mostrar os mesmos dados da consulta geral.
 export async function listarVouchersDaCampanha(campanhaId: string): Promise<VoucherListaItem[]> {
   const vouchers = await listarVouchers()
-  return vouchers.filter((voucher) => voucher.campanha.id === campanhaId)
+  return vouchers.filter((voucher) => voucher.campanha_id === campanhaId)
 }

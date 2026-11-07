@@ -41,7 +41,7 @@ export function ResultadoCompra({ compra, clienteNome, onNovaVenda }: ResultadoC
         <div>
           <p className="text-sm font-semibold">Compra registrada</p>
           <p className="mt-0.5 text-sm text-green-700">
-            {clienteNome} · {formatDateTime(compra.data_transacao)}
+            {clienteNome} · {formatDateTime(compra.data_compra)}
           </p>
         </div>
       </div>
