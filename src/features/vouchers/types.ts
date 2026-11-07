@@ -115,3 +115,20 @@ export interface ResultadoValidacaoVoucher {
   motivos: MotivoVoucher[]
   beneficio: { unidade_valor: string | null; valor_beneficio: number | null } | null
 }
+
+/** Voucher que o cliente ganhou por uma compra (resultado da venda, F20). */
+export interface VoucherGerado {
+  id: string
+  codigo: string
+  status: string
+  campanha_nome: string
+  /** Texto já formatado do benefício da campanha, ex.: "20% OFF". */
+  beneficio: string
+  data_validade: string | null
+}
+
+/** Cartão de "Meus Vouchers" (F21): o resumo do voucher, o benefício e as restrições de uso. */
+export interface VoucherDoCliente extends VoucherResumo {
+  beneficio: string
+  restricoes: RestricoesVoucher | null
+}

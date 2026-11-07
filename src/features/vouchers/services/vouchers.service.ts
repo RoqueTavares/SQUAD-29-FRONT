@@ -1,6 +1,8 @@
 import { obterUsuario } from '@/lib/sessao'
 import { temPapel } from '@/features/auth/perfis'
 import { obterCliente } from '@/features/clientes/services/clientes.service'
+import { formatCurrency } from '@/lib/utils'
+import type { PaginatedResponse } from '@/types'
 import type {
   CampanhaOrigemVoucher,
   MotivoVoucher,
@@ -8,6 +10,8 @@ import type {
   ResultadoValidacaoVoucher,
   ValidarVoucherDto,
   VoucherDetalhe,
+  VoucherDoCliente,
+  VoucherGerado,
   VoucherHistoricoEntrada,
   VoucherListaItem,
   VoucherResumo,
@@ -217,11 +221,20 @@ function registrarMudanca(registro: RegistroVoucherInterno, novo: string, observ
   return agora
 }
 
+/**
+ * US009/US010: voucher disponível com a validade vencida é tratado como Expirado nas listas e no
+ * resgate, para as telas não divergirem da validação. Na integração, esse status já virá da API.
+ */
+function statusAtual(v: RegistroVoucherInterno): string {
+  const vencido = v.data_validade !== null && v.data_validade < new Date().toISOString()
+  return v.status === 'Disponível' && vencido ? 'Expirado' : v.status
+}
+
 function paraResumo(v: RegistroVoucherInterno): VoucherResumo {
   return {
     id: v.id,
     codigo: v.codigo,
-    status: v.status,
+    status: statusAtual(v),
     campanha_id: v.campanha.id,
     campanha_nome: v.campanha.nome,
     data_geracao: v.data_geracao,
@@ -234,7 +247,7 @@ function paraDetalhe(v: RegistroVoucherInterno): VoucherDetalhe {
   return {
     id: v.id,
     codigo: v.codigo,
-    status: v.status,
+    status: statusAtual(v),
     cliente_id: v.cliente_id,
     data_geracao: v.data_geracao,
     data_validade: v.data_validade,
@@ -256,7 +269,7 @@ export async function listarVouchers(status?: string): Promise<VoucherListaItem[
     throw new Error('Você não tem permissão para consultar vouchers.')
   }
   const filtrados = vouchers
-    .filter((v) => !status || v.status === status)
+    .filter((v) => !status || statusAtual(v) === status)
     .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
   return Promise.all(
     filtrados.map(async (v) => {
@@ -274,7 +287,7 @@ export async function listarVouchersPorCliente(clienteId: string, status?: strin
   await aguardar()
   return vouchers
     .filter((v) => v.cliente_id === clienteId)
-    .filter((v) => !status || v.status === status)
+    .filter((v) => !status || statusAtual(v) === status)
     .map(paraResumo)
 }
 
@@ -347,13 +360,14 @@ function verificarVoucher({ codigo, clienteId, canalId, valorTotal }: AvaliarVou
 
   const motivos: MotivoVoucher[] = []
 
-  if (registro.status === 'Utilizado') {
+  const status = statusAtual(registro)
+  if (status === 'Utilizado') {
     motivos.push({ codigo: 'VOUCHER_JA_UTILIZADO', mensagem: 'Voucher já foi utilizado.' })
   }
-  if (registro.status === 'Expirado') {
+  if (status === 'Expirado') {
     motivos.push({ codigo: 'VOUCHER_EXPIRADO', mensagem: 'Voucher expirado.' })
   }
-  if (registro.status === 'Cancelado') {
+  if (status === 'Cancelado') {
     motivos.push({ codigo: 'VOUCHER_CANCELADO', mensagem: 'Voucher cancelado.' })
   }
   if (registro.cliente_id !== clienteId) {
@@ -461,4 +475,80 @@ export async function cancelarVoucher(voucher: VoucherCancelavel): Promise<Vouch
   }
   if (registro) registrarMudanca(registro, 'Cancelado', 'Cancelado pelo administrador.')
   return { ...voucher, status: 'Cancelado' }
+}
+
+/** Texto do benefício da campanha para os cartões, ex.: "20% OFF" ou "R$ 30,00 OFF". */
+function textoBeneficio(campanha: CampanhaOrigemVoucher): string {
+  if (campanha.valor_beneficio == null) return campanha.tipo_beneficio
+  return campanha.unidade_valor === 'Percentual'
+    ? `${campanha.valor_beneficio}% OFF`
+    : `${formatCurrency(campanha.valor_beneficio)} OFF`
+}
+
+/**
+ * F21: GET /clientes/{clienteId}/vouchers?status=...&page=...&pageSize=... com benefício e
+ * restrições para os cartões de "Meus Vouchers". Mais recentes primeiro. A página pedida é
+ * ajustada à última que existe, porque a lista pode diminuir.
+ */
+export async function listarVouchersDoCliente(
+  clienteId: string,
+  { status, page, pageSize }: { status?: string; page: number; pageSize: number }
+): Promise<PaginatedResponse<VoucherDoCliente>> {
+  await aguardar()
+  const doCliente = vouchers
+    .filter((v) => v.cliente_id === clienteId && (!status || statusAtual(v) === status))
+    .sort((a, b) => Date.parse(b.data_geracao) - Date.parse(a.data_geracao))
+
+  const ultimaPagina = Math.max(1, Math.ceil(doCliente.length / pageSize))
+  const pagina = Math.min(page, ultimaPagina)
+  const inicio = (pagina - 1) * pageSize
+
+  return {
+    items: doCliente.slice(inicio, inicio + pageSize).map((v) => ({
+      ...paraResumo(v),
+      beneficio: textoBeneficio(v.campanha),
+      restricoes: v.restricoes,
+    })),
+    total: doCliente.length,
+    page: pagina,
+    pageSize,
+  }
+}
+
+/**
+ * F20: simula a geração de voucher por compra elegível (motor de regras do backend). Usado só pelo
+ * mock de vendas.service.ts: o voucher entra na lista, ganha histórico e já pode ser usado em
+ * outra compra. Herda a campanha de origem de um voucher já existente dela, se houver.
+ */
+export function gerarVoucherDaCompra(clienteId: string, campanhaId: string, validade: string): VoucherGerado {
+  const agora = new Date().toISOString()
+  const campanha = vouchers.find((v) => v.campanha.id === campanhaId)?.campanha ?? CAMPANHA_PADRAO
+  const registro: RegistroVoucherInterno = {
+    id: gerarId(),
+    codigo: `VCH-${gerarId().slice(0, 6).toUpperCase()}`,
+    status: 'Disponível',
+    cliente_id: clienteId,
+    data_geracao: agora,
+    data_validade: validade,
+    data_utilizacao: null,
+    campanha,
+    restricoes: {
+      valor_minimo: null,
+      limite_uso_cliente: null,
+      data_inicio_validade: agora.slice(0, 10),
+      data_fim_validade: validade.slice(0, 10),
+      canal_ids: [],
+    },
+    usosRegistradosPorCliente: {},
+  }
+  vouchers = [...vouchers, registro]
+  historico = [...historico, entradaHistorico(registro.codigo, null, 'Disponível', agora, null, 'Voucher gerado por uma compra.')]
+  return {
+    id: registro.id,
+    codigo: registro.codigo,
+    status: registro.status,
+    campanha_nome: campanha.nome,
+    beneficio: textoBeneficio(campanha),
+    data_validade: validade,
+  }
 }

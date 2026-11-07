@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertTriangle, CircleAlert, CircleCheck, IdCard, ShoppingCart, Trash2 } from 'lucide-react'
+import { isAxiosError } from 'axios'
+import { CircleAlert, CircleCheck, IdCard, ShoppingCart, Trash2 } from 'lucide-react'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
@@ -14,6 +15,7 @@ import { ProdutoAutocomplete } from '@/features/produtos/components/ProdutoAutoc
 import { useValidarVoucher } from '@/features/vouchers/hooks/useVouchers'
 import { mensagemDoMotivo } from '@/features/vouchers/motivos'
 import type { ResultadoValidacaoVoucher } from '@/features/vouchers/types'
+import { ResultadoCompra } from '../components/ResultadoCompra'
 import { useRegistrarCompra } from '../hooks/useVendas'
 import {
   novaTransacaoFormSchema,
@@ -28,6 +30,24 @@ const VALORES_VAZIOS: NovaTransacaoFormValues = {
   canal_id: '',
   voucher_codigo: '',
   itens: [],
+}
+
+const ERRO_GENERICO_COMPRA = 'Ocorreu um erro inesperado. Confira os dados e tente novamente.'
+
+/**
+ * Sem resposta do servidor é erro de rede. O 400 pode apontar vários campos, então volta uma lista.
+ * Nunca mostra o texto técnico do axios ("Request failed with status code ...").
+ */
+function mensagensErroCompra(error: unknown): string[] {
+  if (!isAxiosError(error)) return [getErrorMessage(error, ERRO_GENERICO_COMPRA)]
+  if (!error.response) return ['Não foi possível conectar ao servidor. Confira a conexão e tente novamente.']
+
+  const dados = error.response.data as { erros?: Array<{ mensagem?: string }> } | undefined
+  const mensagens = dados?.erros?.flatMap((erro) => (erro.mensagem ? [erro.mensagem] : [])) ?? []
+  if (mensagens.length > 0) return mensagens
+
+  const mensagem = getErrorMessage(error, ERRO_GENERICO_COMPRA)
+  return [mensagem === error.message ? ERRO_GENERICO_COMPRA : mensagem]
 }
 
 /** Voucher aprovado por POST /vouchers/validar, junto do carrinho e canal usados na validação. */
@@ -48,7 +68,11 @@ export default function NovaTransacaoPage() {
   const validarVoucher = useValidarVoucher()
   const { vouchers, atualizarVoucher } = useAppContext()
   const { cliente, abrirModal } = useClienteIdentificado()
-  const [ultimaVenda, setUltimaVenda] = useState<TransacaoCompra | null>(null)
+  const [compraFinalizada, setCompraFinalizada] = useState<{
+    compra: TransacaoCompra
+    clienteNome: string
+  } | null>(null)
+  const [errosCompra, setErrosCompra] = useState<string[]>([])
   const [codigoVoucher, setCodigoVoucher] = useState('')
   const [voucher, setVoucher] = useState<VoucherValidado | null>(null)
   const [motivosRecusa, setMotivosRecusa] = useState<string[]>([])
@@ -75,6 +99,7 @@ export default function NovaTransacaoPage() {
     setMotivosRecusa([])
     setAvisoVoucher(null)
     setCodigoVoucher('')
+    setErrosCompra([])
   }, [cliente, setValue])
 
   const { fields, append, remove } = useFieldArray({ control, name: 'itens' })
@@ -146,6 +171,7 @@ export default function NovaTransacaoPage() {
       ? vouchers.find((v) => v.codigo.toLowerCase() === codigoAplicado.toLowerCase())
       : undefined
 
+    setErrosCompra([])
     try {
       const venda = await registrarCompra.mutateAsync({
         cliente_id: dados.cliente_id,
@@ -158,13 +184,29 @@ export default function NovaTransacaoPage() {
       if (voucherDoPainel && venda.voucher?.aceito) {
         atualizarVoucher(voucherDoPainel.id, { status: 'Utilizado' })
       }
-      setUltimaVenda(venda)
-      showToast('Compra finalizada com sucesso.')
-      reset(VALORES_VAZIOS)
-      removerVoucher()
+      setCompraFinalizada({ compra: venda, clienteNome: cliente?.nome ?? '' })
     } catch (error) {
-      showToast(getErrorMessage(error), 'error')
+      // O formulário continua preenchido, para o operador corrigir ou tentar de novo.
+      setErrosCompra(mensagensErroCompra(error))
     }
+  }
+
+  // Limpa só aqui, com o formulário fora da tela: resetar no mesmo instante em que ele sai da tela
+  // faz o item da venda anterior voltar para o carrinho. O cliente continua identificado.
+  const iniciarNovaVenda = () => {
+    reset({ ...VALORES_VAZIOS, cliente_id: cliente?.id ?? '' })
+    removerVoucher()
+    setCompraFinalizada(null)
+  }
+
+  if (compraFinalizada) {
+    return (
+      <ResultadoCompra
+        compra={compraFinalizada.compra}
+        clienteNome={compraFinalizada.clienteNome}
+        onNovaVenda={iniciarNovaVenda}
+      />
+    )
   }
 
   if (!cliente) {
@@ -398,6 +440,23 @@ export default function NovaTransacaoPage() {
           )}
         </div>
 
+        {errosCompra.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          >
+            <CircleAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
+            <div>
+              <p className="font-semibold">Não foi possível registrar a compra</p>
+              <ul className="mt-0.5 space-y-0.5 text-red-700">
+                {errosCompra.map((mensagem) => (
+                  <li key={mensagem}>{mensagem}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center justify-between border-t border-slate-100 pt-4">
           <div>
             {voucher && (
@@ -425,47 +484,6 @@ export default function NovaTransacaoPage() {
           </button>
         </div>
       </form>
-
-      {ultimaVenda && (
-        <div className="space-y-3">
-          <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-            <p className="font-semibold">Última compra finalizada</p>
-            <p className="mt-1">
-              Transação <span className="font-mono">{ultimaVenda.id}</span> — total {formatCurrency(ultimaVenda.valor_total)}
-              {ultimaVenda.desconto > 0 && (
-                <>
-                  {' '}
-                  — desconto {formatCurrency(ultimaVenda.desconto)} — valor final{' '}
-                  <span className="font-semibold">{formatCurrency(ultimaVenda.valor_final)}</span>
-                </>
-              )}
-            </p>
-          </div>
-
-          {ultimaVenda.voucher && (
-            <div
-              className={
-                ultimaVenda.voucher.aceito
-                  ? 'rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800'
-                  : 'rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800'
-              }
-            >
-              <p className="flex items-center gap-2 font-semibold">
-                {!ultimaVenda.voucher.aceito && <AlertTriangle className="h-4 w-4 flex-shrink-0" />}
-                Voucher <span className="font-mono">{ultimaVenda.voucher.codigo}</span>{' '}
-                {ultimaVenda.voucher.aceito ? 'aceito' : 'rejeitado'}
-              </p>
-              {!ultimaVenda.voucher.aceito && ultimaVenda.voucher.motivos.length > 0 && (
-                <ul className="mt-1 list-inside list-disc">
-                  {ultimaVenda.voucher.motivos.map((motivo) => (
-                    <li key={motivo.codigo}>{mensagemDoMotivo(motivo)}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   )
 }

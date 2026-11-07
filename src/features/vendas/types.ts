@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { MotivoVoucher } from '@/features/vouchers/types'
+import type { MotivoVoucher, VoucherGerado } from '@/features/vouchers/types'
 
 export interface TransacaoItem {
   produto_id: string
@@ -32,6 +32,8 @@ export interface TransacaoCompra {
   valor_final: number
   voucher: VoucherAplicado | null
   itens: TransacaoItem[]
+  /** Vouchers que a compra gerou para o cliente (F20). */
+  vouchers_gerados: VoucherGerado[]
 }
 
 export const itemCompraFormSchema = z.object({

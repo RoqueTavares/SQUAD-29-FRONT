@@ -12,6 +12,7 @@ import { useSolicitacoes } from '@/features/aprovacao/hooks/useSolicitacoes'
 import { StatusSolicitacaoBadge } from '@/features/aprovacao/status'
 import { useAlterarStatusCampanha, useCampanha } from '../hooks/useCampanhas'
 import { RestricoesTab } from './RestricoesTab'
+import { VouchersDaCampanha } from './VouchersDaCampanha'
 import { STATUS_CAMPANHA_EDITAVEL, type StatusCampanha } from '../types'
 
 type Aba = 'informacoes' | 'restricoes'
@@ -380,6 +381,8 @@ export default function CampanhaDetalhes() {
         </div>
       </div>
       )}
+
+      {aba === 'informacoes' && <VouchersDaCampanha campanhaId={campanha.id} campanhaNome={campanha.nome} />}
 
       <ConfirmDialog
         open={confirmacaoStatus !== null}

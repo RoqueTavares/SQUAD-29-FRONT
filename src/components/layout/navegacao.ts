@@ -8,6 +8,7 @@ import {
   Flag,
   Radio,
   Gift,
+  WalletCards,
   History,
   type LucideIcon,
 } from 'lucide-react'
@@ -57,6 +58,7 @@ export const MENU_INTERNO: SecaoMenu[] = [
     titulo: 'Operação',
     itens: [
       { to: '/vouchers', label: 'Vouchers', icon: Ticket, papeis: ['admin', 'gestor'] },
+      { to: '/vouchers-cliente', label: 'Meus Vouchers', icon: WalletCards, papeis: ['admin', 'gestor'] },
       { to: '/vendas/nova', label: 'Nova Venda', icon: ShoppingCart, papeis: ['admin', 'gestor'] },
     ],
   },
