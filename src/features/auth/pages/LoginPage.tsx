@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Ticket, BarChart3, Users, ShieldCheck } from 'lucide-react'
 import { useAuthContext } from '@/context/AuthContext'
 import { getErrorMessage } from '@/lib/api-error'
+import ThemeToggle from '@/components/common/ThemeToggle'
 import { loginSchema, type LoginFormValues } from '../types'
 
 const BENEFICIOS = [
@@ -85,7 +86,10 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="flex w-full flex-1 items-center justify-center bg-[#CBE1FF] px-6 py-12">
+      <div className="relative flex w-full flex-1 items-center justify-center bg-[#CBE1FF] px-6 py-12">
+        <div className="absolute right-4 top-4">
+          <ThemeToggle />
+        </div>
         <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
           <div className="mb-6 flex flex-col items-center text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#CBE1FF]">

@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, IdCard, Menu, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import ThemeToggle from '@/components/common/ThemeToggle'
 import { useBreadcrumb } from '@/router/breadcrumb'
 import { useClienteIdentificado } from '@/context/ClienteIdentificadoContext'
 
@@ -82,6 +83,7 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
       >
         <Bell className="h-4 w-4" />
       </button>
+      <ThemeToggle />
     </header>
   )
 }
