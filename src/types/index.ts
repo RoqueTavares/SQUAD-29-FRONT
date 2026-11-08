@@ -19,5 +19,5 @@ export interface Usuario {
    * enquanto não vier, ver `papelDe` em features/auth/perfis.ts.
    */
   papel?: PapelUsuario
-  grupo_id: string
+  grupo_id?: string
 }

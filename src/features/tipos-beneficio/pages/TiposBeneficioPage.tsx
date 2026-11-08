@@ -9,16 +9,12 @@ import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
 import { useRemoverTipoBeneficio, useTiposBeneficio } from '@/hooks/useCadastros'
-import { CATEGORIAS_BENEFICIO, type TipoBeneficio } from '../types'
+import type { TipoBeneficio } from '../types'
 import { TipoBeneficioFormDialog } from '../components/TipoBeneficioFormDialog'
 
 const PAGE_SIZE = 5
 
-type ColunaOrdenavel = 'nome' | 'ativo' | 'criado_em'
-
-function labelCategoria(valor: string) {
-  return CATEGORIAS_BENEFICIO.find((c) => c.value === valor)?.label ?? valor
-}
+type ColunaOrdenavel = 'nome' | 'codigo' | 'createdAt'
 
 export default function TiposBeneficioPage() {
   const { data: tiposBeneficio = [], isLoading, isError, error } = useTiposBeneficio()
@@ -27,9 +23,7 @@ export default function TiposBeneficioPage() {
 
   const [busca, setBusca] = useState('')
   const [statusRascunho, setStatusRascunho] = useState('')
-  const [categoriaRascunho, setCategoriaRascunho] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('')
-  const [filtroCategoria, setFiltroCategoria] = useState('')
   const [tipoEmEdicao, setTipoEmEdicao] = useState<TipoBeneficio | null>(null)
   const [dialogAberto, setDialogAberto] = useState(false)
   const [tipoParaRemover, setTipoParaRemover] = useState<TipoBeneficio | null>(null)
@@ -39,36 +33,32 @@ export default function TiposBeneficioPage() {
     const matchBusca =
       !buscaLower ||
       tipo.nome.toLowerCase().includes(buscaLower) ||
-      tipo.descricao.toLowerCase().includes(buscaLower)
+      tipo.codigo.toLowerCase().includes(buscaLower)
     const matchStatus =
       !filtroStatus ||
       (filtroStatus === 'ativo' && tipo.ativo) ||
       (filtroStatus === 'inativo' && !tipo.ativo)
-    const matchCategoria = !filtroCategoria || tipo.categoria === filtroCategoria
-    return matchBusca && matchStatus && matchCategoria
+    return matchBusca && matchStatus
   })
 
   const { sorted, sortKey, direction, toggleSort } = useSortable<TipoBeneficio, ColunaOrdenavel>(
     filtrados,
-    (tipo, key) => (key === 'ativo' ? Number(tipo.ativo) : tipo[key])
+    (tipo, key) => tipo[key]
   )
 
   const { page, setPage, totalPages, pageData } = usePagination(sorted, PAGE_SIZE)
 
-  const temFiltros = Boolean(busca || statusRascunho || categoriaRascunho)
+  const temFiltros = Boolean(busca || statusRascunho)
 
   const aplicarFiltros = () => {
     setFiltroStatus(statusRascunho)
-    setFiltroCategoria(categoriaRascunho)
     setPage(1)
   }
 
   const limparFiltros = () => {
     setBusca('')
     setStatusRascunho('')
-    setCategoriaRascunho('')
     setFiltroStatus('')
-    setFiltroCategoria('')
     setPage(1)
   }
 
@@ -120,7 +110,7 @@ export default function TiposBeneficioPage() {
           />
           <input
             type="text"
-            placeholder="Buscar por nome ou descrição"
+            placeholder="Buscar por nome ou código"
             value={busca}
             onChange={(e) => {
               setBusca(e.target.value)
@@ -129,19 +119,6 @@ export default function TiposBeneficioPage() {
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           />
         </div>
-
-        <select
-          value={categoriaRascunho}
-          onChange={(e) => setCategoriaRascunho(e.target.value)}
-          className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-        >
-          <option value="">Todas as categorias</option>
-          {CATEGORIAS_BENEFICIO.map((categoria) => (
-            <option key={categoria.value} value={categoria.value}>
-              {categoria.label}
-            </option>
-          ))}
-        </select>
 
         <select
           value={statusRascunho}
@@ -191,22 +168,22 @@ export default function TiposBeneficioPage() {
                   direction={direction}
                   onSort={toggleSort}
                 />
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Categoria
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Descrição
-                </th>
                 <SortableHeader
-                  label="Status"
-                  sortKey="ativo"
+                  label="Código"
+                  sortKey="codigo"
                   activeKey={sortKey}
                   direction={direction}
                   onSort={toggleSort}
                 />
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Descrição
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Status
+                </th>
                 <SortableHeader
                   label="Cadastrado em"
-                  sortKey="criado_em"
+                  sortKey="createdAt"
                   activeKey={sortKey}
                   direction={direction}
                   onSort={toggleSort}
@@ -222,10 +199,10 @@ export default function TiposBeneficioPage() {
                   <td className="px-6 py-4 text-sm font-semibold text-slate-800">{tipo.nome}</td>
                   <td className="px-4 py-4">
                     <span className="inline-flex items-center rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                      {labelCategoria(tipo.categoria)}
+                      {tipo.codigo}
                     </span>
                   </td>
-                  <td className="max-w-sm px-4 py-4 text-sm text-slate-600">{tipo.descricao}</td>
+                  <td className="max-w-sm px-4 py-4 text-sm text-slate-600">{tipo.descricao ?? '—'}</td>
                   <td className="px-4 py-4">
                     <span
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
@@ -238,7 +215,7 @@ export default function TiposBeneficioPage() {
                       {tipo.ativo ? 'Ativo' : 'Inativo'}
                     </span>
                   </td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(tipo.criado_em)}</td>
+                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(tipo.createdAt)}</td>
                   <td className="px-6 py-4 text-right">
                     <div className="flex justify-end gap-2">
                       <button

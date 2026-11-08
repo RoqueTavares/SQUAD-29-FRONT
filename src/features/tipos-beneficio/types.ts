@@ -1,36 +1,25 @@
 import { z } from 'zod'
 
-// Categorias citadas em docs/CONTEXTO_SISTEMA.md do SQUAD-29-BACK: "catálogo de tipos de
-// benefício (desconto percentual, cashback, brinde etc.)".
-export const CATEGORIAS_BENEFICIO = [
-  { value: 'desconto', label: 'Desconto' },
-  { value: 'cashback', label: 'Cashback' },
-  { value: 'brinde', label: 'Brinde' },
-] as const
-
-// Dono canônico do tipo `TipoBeneficio` — `features/campanhas/types.ts` importa daqui em
-// vez de duplicar, já que o cadastro completo (F06) pertence a esta feature.
 export interface TipoBeneficio {
   id: string
+  codigo: string
   nome: string
-  descricao: string
-  categoria: string
+  descricao?: string | null
+  unidadeValor?: string | null
   ativo: boolean
-  criado_em: string
+  createdAt: string
 }
 
 export const tipoBeneficioFormSchema = z.object({
+  codigo: z.string().min(1, 'Informe o código do tipo de benefício'),
   nome: z.string().min(1, 'Informe o nome do tipo de benefício'),
-  descricao: z.string().min(1, 'Informe uma descrição'),
-  categoria: z
-    .string()
-    .refine((valor) => CATEGORIAS_BENEFICIO.some((c) => c.value === valor), {
-      message: 'Selecione uma categoria',
-    }),
+  descricao: z.string().optional(),
+  unidadeValor: z.string().optional(),
+  ativo: z.boolean().default(true),
 })
 
 export type TipoBeneficioFormValues = z.infer<typeof tipoBeneficioFormSchema>
 
 export type CriarTipoBeneficioDto = TipoBeneficioFormValues
 
-export type AtualizarTipoBeneficioDto = Partial<TipoBeneficioFormValues> & { ativo?: boolean }
+export type AtualizarTipoBeneficioDto = Partial<Pick<TipoBeneficioFormValues, 'nome' | 'descricao' | 'unidadeValor' | 'ativo'>>
