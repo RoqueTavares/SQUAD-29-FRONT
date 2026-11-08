@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQuery } from '@tanstack/react-query'
 import { Modal } from '@/components/common/Modal'
 import { FieldError, FieldLabel, inputClass, selectClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
-import { ESTADOS_BRASIL } from '@/lib/constants'
 import { useAtualizarLoja, useCriarLoja } from '@/hooks/useCadastros'
-import { GRUPOS_LOJAS_MOCK, lojaFormSchema, type Loja, type LojaFormValues } from '../types'
+import { lojaFormSchema, type Loja, type LojaFormValues } from '../types'
+import { listarGruposLojas } from '../services/gruposLojas.service'
 
 interface LojaFormDialogProps {
   open: boolean
@@ -15,13 +16,18 @@ interface LojaFormDialogProps {
   loja?: Loja | null
 }
 
-const VALORES_VAZIOS: LojaFormValues = { nome: '', grupo_lojas_id: '', cidade: '', uf: '' }
+const VALORES_VAZIOS: LojaFormValues = { nome: '', grupoId: '', cnpj: '', status: '' }
 
 export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
   const { showToast } = useToast()
   const criarLoja = useCriarLoja()
   const atualizarLoja = useAtualizarLoja()
   const emEdicao = !!loja
+
+  const { data: grupos = [] } = useQuery({
+    queryKey: ['grupos-lojas'],
+    queryFn: listarGruposLojas,
+  })
 
   const {
     register,
@@ -34,18 +40,19 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
     if (!open) return
     reset(
       loja
-        ? { nome: loja.nome, grupo_lojas_id: loja.grupo_lojas_id, cidade: loja.cidade, uf: loja.uf }
+        ? { nome: loja.nome, grupoId: loja.grupoId, cnpj: loja.cnpj ?? '', status: loja.status }
         : VALORES_VAZIOS
     )
   }, [open, loja, reset])
 
   const onSubmit = async (dados: LojaFormValues) => {
     try {
+      const payload = { ...dados, cnpj: dados.cnpj || undefined }
       if (emEdicao && loja) {
-        await atualizarLoja.mutateAsync({ id: loja.id, dados })
+        await atualizarLoja.mutateAsync({ id: loja.id, dados: payload })
         showToast('Loja atualizada com sucesso.')
       } else {
-        await criarLoja.mutateAsync(dados)
+        await criarLoja.mutateAsync(payload)
         showToast('Loja cadastrada com sucesso.')
       }
       onClose()
@@ -69,39 +76,37 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
 
         <div>
           <FieldLabel>Grupo de lojas</FieldLabel>
-          <select className={selectClass} {...register('grupo_lojas_id')}>
+          <select className={selectClass} {...register('grupoId')} disabled={emEdicao}>
             <option value="" disabled>
               Selecione um grupo
             </option>
-            {GRUPOS_LOJAS_MOCK.map((grupo) => (
+            {grupos.map((grupo) => (
               <option key={grupo.id} value={grupo.id}>
                 {grupo.nome}
               </option>
             ))}
           </select>
-          <FieldError message={errors.grupo_lojas_id?.message} />
+          <FieldError message={errors.grupoId?.message} />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <FieldLabel>Cidade</FieldLabel>
-            <input className={inputClass} placeholder="Ex: São Paulo" {...register('cidade')} />
-            <FieldError message={errors.cidade?.message} />
-          </div>
-          <div>
-            <FieldLabel>UF</FieldLabel>
-            <select className={selectClass} {...register('uf')}>
-              <option value="" disabled>
-                UF
-              </option>
-              {ESTADOS_BRASIL.map((uf) => (
-                <option key={uf} value={uf}>
-                  {uf}
-                </option>
-              ))}
-            </select>
-            <FieldError message={errors.uf?.message} />
-          </div>
+        <div>
+          <FieldLabel>CNPJ (opcional)</FieldLabel>
+          <input
+            className={inputClass}
+            placeholder="00.000.000/0000-00"
+            {...register('cnpj')}
+          />
+          <FieldError message={errors.cnpj?.message} />
+        </div>
+
+        <div>
+          <FieldLabel>Status</FieldLabel>
+          <input
+            className={inputClass}
+            placeholder="Ex: Ativo"
+            {...register('status')}
+          />
+          <FieldError message={errors.status?.message} />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">

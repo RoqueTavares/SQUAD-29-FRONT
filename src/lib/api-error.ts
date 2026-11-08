@@ -1,14 +1,34 @@
 import { isAxiosError } from 'axios'
 
+interface ErroDetalhe {
+  campo?: string | null
+  codigo?: string
+  mensagem?: string
+}
+
+interface ErroResponseApi {
+  erros?: ErroDetalhe[]
+  mensagem?: string
+  message?: string
+}
+
+function extrairMensagem(data: ErroResponseApi): string | undefined {
+  if (data.erros?.length) {
+    return data.erros.map((e) => e.mensagem).filter(Boolean).join('; ')
+  }
+  return data.mensagem ?? data.message
+}
+
 export function getErrorMessage(error: unknown, fallback = 'Ocorreu um erro inesperado.'): string {
   if (isAxiosError(error)) {
-    // Formato de erro padronizado documentado em docs/CONTEXTO_SISTEMA.md (seção 3.2/3.4) do
-    // repositório SQUAD-29-BACK: { "codigo": "...", "mensagem": "...", "campo": "..." }.
-    const data = error.response?.data as { mensagem?: string; message?: string } | undefined
-    if (data?.mensagem) return data.mensagem
-    if (data?.message) return data.message
+    const data = error.response?.data as ErroResponseApi | undefined
+    if (data) {
+      const msg = extrairMensagem(data)
+      if (msg) return msg
+    }
     if (error.code === 'ERR_NETWORK') return 'Não foi possível conectar ao servidor.'
     if (error.response?.status === 401) return 'Sessão expirada. Faça login novamente.'
+    if (error.response?.status === 403) return 'Sem permissão para realizar esta ação.'
     if (error.response?.status === 404) return 'Registro não encontrado.'
     if (error.response?.status === 429) return 'Muitas requisições. Tente novamente em instantes.'
     if (error.response && error.response.status >= 500) {

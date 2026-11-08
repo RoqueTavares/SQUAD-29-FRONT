@@ -9,6 +9,6 @@ export const loginSchema = z.object({
 export type LoginFormValues = z.infer<typeof loginSchema>
 
 export interface LoginResponse {
-  token: string
   usuario: Usuario
+  accessTokenExpiraEm: string
 }

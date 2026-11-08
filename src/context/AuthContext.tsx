@@ -1,46 +1,50 @@
-import { createContext, useContext, useState, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import type { Usuario } from '@/types'
-import { login as loginService } from '@/features/auth/services/auth.service'
+import {
+  login as loginService,
+  logout as logoutService,
+  obterUsuarioAtual,
+} from '@/features/auth/services/auth.service'
+import { definirUsuario, obterUsuario } from '@/lib/sessao'
 import type { LoginFormValues } from '@/features/auth/types'
 
 interface AuthContextType {
   usuario: Usuario | null
   isAuthenticated: boolean
+  isLoading: boolean
   login: (dados: LoginFormValues) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-function lerUsuarioArmazenado(): Usuario | null {
-  if (!localStorage.getItem('token')) return null
-  const bruto = localStorage.getItem('usuario')
-  if (!bruto) return null
-  try {
-    return JSON.parse(bruto) as Usuario
-  } catch {
-    return null
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState<Usuario | null>(() => lerUsuarioArmazenado())
+  const [usuario, setUsuario] = useState<Usuario | null>(() => obterUsuario())
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    obterUsuarioAtual()
+      .then((u) => {
+        setUsuario(u)
+        definirUsuario(u)
+      })
+      .finally(() => setIsLoading(false))
+  }, [])
 
   const login = async (dados: LoginFormValues) => {
     const resposta = await loginService(dados)
-    localStorage.setItem('token', resposta.token)
-    localStorage.setItem('usuario', JSON.stringify(resposta.usuario))
+    definirUsuario(resposta.usuario)
     setUsuario(resposta.usuario)
   }
 
-  const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('usuario')
+  const logout = async () => {
+    await logoutService().catch(() => {})
+    definirUsuario(null)
     setUsuario(null)
   }
 
   return (
-    <AuthContext.Provider value={{ usuario, isAuthenticated: !!usuario, login, logout }}>
+    <AuthContext.Provider value={{ usuario, isAuthenticated: !!usuario, isLoading, login, logout }}>
       {children}
     </AuthContext.Provider>
   )
