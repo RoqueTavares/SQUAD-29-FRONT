@@ -5,6 +5,7 @@ import {
   Ticket,
   ShoppingCart,
   Store,
+  Layers,
   Radio,
   Gift,
   ShieldCheck,
@@ -77,6 +78,13 @@ export const MENU_INTERNO: SecaoMenu[] = [
   {
     titulo: 'Cadastros',
     itens: [
+      {
+        to: '/grupos-lojas',
+        label: 'Grupos de Lojas',
+        icon: Layers,
+        papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.lojasGerenciar,
+      },
       { to: '/lojas', label: 'Lojas', icon: Store, papeis: ['admin', 'gestor'], permissao: PERMISSOES.lojasGerenciar },
       { to: '/canais', label: 'Canais', icon: Radio, papeis: ['admin', 'gestor'], permissao: PERMISSOES.canaisGerenciar },
       {

@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, Pencil, Trash2 } from 'lucide-react'
 import { Card, InfoGrid } from '@/components/common/Card'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
+import { ErroConsulta } from '@/components/common/ErroConsulta'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Pagination } from '@/components/common/Pagination'
 import { StatusBadge } from '@/components/common/StatusBadge'
@@ -12,7 +13,7 @@ import { useToast } from '@/components/common/ToastProvider'
 import { btnSecondary, btnSmallDanger, selectClass, tdClass, thClass } from '@/components/common/form'
 import { usePermissao } from '@/features/auth/usePermissao'
 import { PERMISSOES } from '@/features/auth/perfis'
-import { listarGruposLojas } from '@/features/lojas/services/gruposLojas.service'
+import { listarGruposLojas } from '@/features/grupos-lojas/services/gruposLojas.service'
 import { listarVouchersDaCampanha } from '@/features/vouchers/services/vouchers.service'
 import { useCanais, useLojas, useTiposBeneficio } from '@/hooks/useCadastros'
 import { getErrorMessage } from '@/lib/api-error'
@@ -23,11 +24,13 @@ import {
   listarPendencias,
   listarRegras,
   obterCampanha,
+  obterDesempenho,
   obterRestricao,
 } from '../services/campanhas.service'
-import { descreverBeneficio } from '../format'
-import { campanhaEditavel, rotuloTipoRegra, type CampanhaRegra } from '../types'
+import { descreverBeneficio, formatarPercentual } from '../format'
+import { campanhaEditavel, campanhaRejeitada, rotuloTipoRegra, type CampanhaRegra } from '../types'
 import { EditarCampanhaDialog } from './EditarCampanhaDialog'
+import { AcoesStatusCampanha } from './AcoesStatusCampanha'
 
 const PAGE_SIZE = 10
 const STATUS_VOUCHER = ['Disponível', 'Utilizado', 'Expirado', 'Cancelado']
@@ -48,6 +51,7 @@ export default function CampanhaDetalhes() {
   const ehAdmin = can(PERMISSOES.campanhasVer)
   const podeEditar = can(PERMISSOES.campanhasEditar)
   const podeExcluir = can(PERMISSOES.campanhasExcluir)
+  const podeReenviar = can(PERMISSOES.campanhasEnviarAprovacao)
 
   const [editando, setEditando] = useState(false)
   const [excluindo, setExcluindo] = useState(false)
@@ -76,6 +80,11 @@ export default function CampanhaDetalhes() {
     queryKey: ['campanhas', 'pendencias', id],
     queryFn: () => listarPendencias(id),
     enabled: editavel,
+  })
+  const desempenhoQuery = useQuery({
+    queryKey: ['campanhas', 'desempenho', id],
+    queryFn: () => obterDesempenho(id),
+    enabled: !!campanha && ehAdmin,
   })
   const vouchersQuery = useQuery({
     queryKey: ['campanhas', 'vouchers', id, statusVoucher, pagina],
@@ -155,8 +164,10 @@ export default function CampanhaDetalhes() {
             </span>
           }
           action={
-            editavel && (podeEditar || podeExcluir) && (
-              <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <AcoesStatusCampanha campanha={campanha} />
+              {editavel && (podeEditar || podeExcluir) && (
+                <>
                 {podeEditar && (
                   <button type="button" onClick={() => setEditando(true)} className={btnSecondary}>
                     <Pencil size={14} aria-hidden="true" />
@@ -169,11 +180,29 @@ export default function CampanhaDetalhes() {
                     Excluir
                   </button>
                 )}
-              </div>
-            )
+                </>
+              )}
+            </div>
           }
         />
       </div>
+
+      {campanhaRejeitada(campanha.status) && (
+        <div role="status" className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
+          <p className="flex items-center gap-2 text-sm font-semibold text-red-800">
+            <AlertTriangle size={16} aria-hidden="true" />
+            Campanha rejeitada
+          </p>
+          <p className="mt-1 text-sm text-red-800">
+            {campanha.justificativaRejeicao || 'A análise rejeitou esta campanha.'}
+          </p>
+          {podeReenviar && (
+            <p className="mt-1 text-xs text-red-700">
+              Depois de ajustar o que for necessário, use &quot;Reenviar para aprovação&quot;.
+            </p>
+          )}
+        </div>
+      )}
 
       {editavel && pendencias.length > 0 && (
         <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">
@@ -187,6 +216,37 @@ export default function CampanhaDetalhes() {
             ))}
           </ul>
         </div>
+      )}
+
+      {ehAdmin && (
+        <Card title="Desempenho dos vouchers" subtitle="Considera todos os vouchers gerados por esta campanha.">
+          {desempenhoQuery.isLoading ? (
+            <LoadingState message="Carregando desempenho…" />
+          ) : desempenhoQuery.isError ? (
+            <ErroConsulta
+              message={getErrorMessage(desempenhoQuery.error, 'Não foi possível carregar o desempenho.')}
+              onRetry={() => void desempenhoQuery.refetch()}
+              retrying={desempenhoQuery.isFetching}
+            />
+          ) : desempenhoQuery.data && desempenhoQuery.data.gerados === 0 ? (
+            <p className="text-sm text-slate-400">Nenhum voucher gerado ainda.</p>
+          ) : desempenhoQuery.data ? (
+            <dl className="grid grid-cols-2 gap-4 md:grid-cols-5">
+              {[
+                ['Gerados', desempenhoQuery.data.gerados],
+                ['Utilizados', desempenhoQuery.data.utilizados],
+                ['Expirados', desempenhoQuery.data.expirados],
+                ['Clientes contemplados', desempenhoQuery.data.clientesContemplados],
+                ['Taxa de utilização', formatarPercentual(desempenhoQuery.data.taxaUtilizacao)],
+              ].map(([rotulo, valor]) => (
+                <div key={rotulo}>
+                  <dt className="text-xs text-slate-400">{rotulo}</dt>
+                  <dd className="mt-1 text-2xl font-bold text-slate-900">{valor}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </Card>
       )}
 
       <Card flush title="Resumo">

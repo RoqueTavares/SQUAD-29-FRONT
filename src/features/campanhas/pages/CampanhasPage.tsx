@@ -17,6 +17,7 @@ import { tomSituacaoCampanha, tomStatusCampanha } from '@/lib/status'
 import { useTiposBeneficio } from '@/hooks/useCadastros'
 import { listarCampanhas } from '../services/campanhas.service'
 import { formatarValorBeneficio } from '../format'
+import { AcoesStatusCampanha } from '../components/AcoesStatusCampanha'
 
 const PAGE_SIZE = 10
 
@@ -177,10 +178,13 @@ export default function CampanhasPage() {
                             <StatusBadge tom={tomSituacaoCampanha(c.situacao)}>{c.situacao}</StatusBadge>
                           </td>
                           <td className={`${tdClass} text-right`}>
-                            <Link to={`/campanhas/${c.id}`} className={btnSmallEdit}>
-                              <Eye size={13} aria-hidden="true" />
-                              Visualizar
-                            </Link>
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <AcoesStatusCampanha campanha={c} compacto />
+                              <Link to={`/campanhas/${c.id}`} className={btnSmallEdit}>
+                                <Eye size={13} aria-hidden="true" />
+                                Visualizar
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       )

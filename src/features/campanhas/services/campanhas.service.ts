@@ -5,6 +5,8 @@ import type {
   Campanha,
   CampanhaRegra,
   CriarCampanhaDto,
+  DesempenhoCampanha,
+  DesempenhoResumo,
   PagedResult,
   Pendencia,
   Restricao,
@@ -81,5 +83,35 @@ export async function criarRestricao(campanhaId: string, dto: SalvarRestricaoDto
 
 export async function atualizarRestricao(campanhaId: string, dto: SalvarRestricaoDto): Promise<Restricao> {
   const res = await api.put<Restricao>(`${BASE}/${campanhaId}/restricoes`, dto)
+  return res.data
+}
+
+export async function inativarCampanha(id: string): Promise<Campanha> {
+  const res = await api.post<Campanha>(`${BASE}/${id}/inativar`)
+  return res.data
+}
+
+export async function reenviarCampanha(id: string): Promise<Campanha> {
+  const res = await api.post<Campanha>(`${BASE}/${id}/reenviar`)
+  return res.data
+}
+
+/** Pendências devolvidas pela API (400 com `erros`) ao reenviar uma campanha incompleta. */
+export function extrairPendenciasDoErro(err: unknown): Pendencia[] {
+  if (!isAxiosError(err) || err.response?.status !== 400) return []
+  const erros = (err.response.data as { erros?: Pendencia[] } | undefined)?.erros
+  return Array.isArray(erros) ? erros.filter((e) => !!e?.mensagem) : []
+}
+
+export async function obterDesempenho(id: string): Promise<DesempenhoCampanha> {
+  const res = await api.get<DesempenhoCampanha>(`${BASE}/${id}/desempenho`)
+  return res.data
+}
+
+/** `de`/`ate` no formato yyyy-mm-dd (opcionais). */
+export async function obterDesempenhoResumo(de?: string, ate?: string): Promise<DesempenhoResumo> {
+  const res = await api.get<DesempenhoResumo>(`${BASE}/desempenho-resumo`, {
+    params: { de: de ? `${de}T00:00:00Z` : undefined, ate: ate ? `${ate}T23:59:59Z` : undefined },
+  })
   return res.data
 }

@@ -14,6 +14,7 @@ import MeusVouchersPage from '@/features/vouchers/pages/MeusVouchersPage'
 import NovaTransacaoPage from '@/features/vendas/pages/NovaTransacaoPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
 import LojasPage from '@/features/lojas/pages/LojasPage'
+import GruposLojasPage from '@/features/grupos-lojas/pages/GruposLojasPage'
 import CanaisPage from '@/features/canais/pages/CanaisPage'
 import TiposBeneficioPage from '@/features/tipos-beneficio/pages/TiposBeneficioPage'
 import UsuariosPage from '@/features/usuarios/pages/UsuariosPage'
@@ -96,6 +97,12 @@ export const router = createBrowserRouter([
             handle: trilha({ label: 'Nova Venda' }),
           },
           {
+            path: 'grupos-lojas',
+            loader: exigirPermissao(PERMISSOES.lojasGerenciar),
+            element: <GruposLojasPage />,
+            handle: trilha(CADASTROS, { label: 'Grupos de Lojas' }),
+          },
+          {
             path: 'lojas',
             loader: exigirPermissao(PERMISSOES.lojasGerenciar),
             element: <LojasPage />,
@@ -127,7 +134,11 @@ export const router = createBrowserRouter([
         element: <ClienteLayout />,
         loader: exigirPapel('cliente'),
         children: [
-          { path: '/meus-vouchers', element: <MeusVouchersPage /> },
+          {
+            path: '/meus-vouchers',
+            loader: exigirPermissao(PERMISSOES.meusVouchersVer),
+            element: <MeusVouchersPage />,
+          },
           { path: '/minha-conta', element: <PerfilPage /> },
         ],
       },

@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { isAxiosError } from 'axios'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Modal } from '@/components/common/Modal'
@@ -12,8 +13,11 @@ import {
 } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
+import { formatCpf, mascararCpf, somenteDigitos } from '@/lib/utils'
+import { buscarClientePorCpf, type ClienteResponse } from '@/features/vendas/services/transacoes.service'
 import { useAtualizarUsuario, useCriarUsuario } from '../hooks'
 import {
+  PERFIL_CLIENTE,
   chaveDoPerfil,
   paraPayloadDePerfil,
   perfilDoUsuario,
@@ -47,11 +51,44 @@ export function UsuarioFormDialog({ open, onClose, usuario, perfis, concedidas, 
     handleSubmit,
     reset,
     setError,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<UsuarioFormValues>({ resolver: zodResolver(usuarioFormSchema), defaultValues: VAZIO })
 
+  const perfilChave = watch('perfilChave')
+  const ehCliente = perfilChave === PERFIL_CLIENTE
+  const clienteJaVinculado = emEdicao && usuario?.perfil === PERFIL_CLIENTE
+
+  const [cpfBusca, setCpfBusca] = useState('')
+  const [clienteEscolhido, setClienteEscolhido] = useState<ClienteResponse | null>(null)
+  const [erroCliente, setErroCliente] = useState('')
+  const [buscandoCliente, setBuscandoCliente] = useState(false)
+
+  const buscarCliente = async () => {
+    const digitos = somenteDigitos(cpfBusca)
+    if (digitos.length !== 11) return setErroCliente('Informe o CPF com 11 dígitos.')
+    setErroCliente('')
+    setBuscandoCliente(true)
+    try {
+      const cliente = await buscarClientePorCpf(digitos)
+      if (cliente) setClienteEscolhido(cliente)
+      else setErroCliente('Cliente não cadastrado. Cadastre o cliente (Nova venda) antes de criar o acesso.')
+    } catch (err) {
+      setErroCliente(
+        isAxiosError(err) && err.response?.status === 403
+          ? 'Seu perfil não pode consultar clientes. Peça a quem tenha a permissão de clientes ou de vendas.'
+          : getErrorMessage(err, 'Não foi possível buscar o cliente.')
+      )
+    } finally {
+      setBuscandoCliente(false)
+    }
+  }
+
   useEffect(() => {
     if (!open) return
+    setCpfBusca('')
+    setClienteEscolhido(null)
+    setErroCliente('')
     reset(
       usuario
         ? { nome: usuario.nome, email: usuario.email, senha: '', perfilChave: perfilDoUsuario(usuario), ativo: usuario.ativo }
@@ -66,6 +103,11 @@ export function UsuarioFormDialog({ open, onClose, usuario, perfis, concedidas, 
     }
     if (emEdicao && dados.senha && dados.senha.length < 8) {
       setError('senha', { message: 'A senha deve ter no mínimo 8 caracteres' })
+      return
+    }
+
+    if (!emEdicao && dados.perfilChave === PERFIL_CLIENTE && !clienteEscolhido) {
+      setErroCliente('Busque e selecione o cliente que usará este acesso.')
       return
     }
 
@@ -89,6 +131,7 @@ export function UsuarioFormDialog({ open, onClose, usuario, perfis, concedidas, 
           email: dados.email,
           senha: dados.senha,
           ...paraPayloadDePerfil(dados.perfilChave),
+          ...(dados.perfilChave === PERFIL_CLIENTE && clienteEscolhido ? { clienteId: clienteEscolhido.id } : {}),
         })
         showToast('Usuário criado com sucesso.')
       }
@@ -131,7 +174,12 @@ export function UsuarioFormDialog({ open, onClose, usuario, perfis, concedidas, 
 
         <div>
           <FieldLabel htmlFor="usuario-perfil">Perfil de acesso</FieldLabel>
-          <select id="usuario-perfil" className={selectClass} disabled={proprioUsuario} {...register('perfilChave')}>
+          <select
+            id="usuario-perfil"
+            className={selectClass}
+            disabled={proprioUsuario || clienteJaVinculado}
+            {...register('perfilChave')}
+          >
             <option value="">Selecione…</option>
             {perfis.map((p) => (
               <option key={chaveDoPerfil(p)} value={chaveDoPerfil(p)} disabled={!concede(p)}>
@@ -140,12 +188,56 @@ export function UsuarioFormDialog({ open, onClose, usuario, perfis, concedidas, 
                 {!concede(p) ? ' — acima do seu nível' : ''}
               </option>
             ))}
+            {(!emEdicao || clienteJaVinculado) && <option value={PERFIL_CLIENTE}>Cliente (portal de vouchers)</option>}
           </select>
           <FieldError message={errors.perfilChave?.message} />
           {proprioUsuario && (
             <p className="mt-1 text-xs text-slate-400">Você não pode alterar o seu próprio perfil de acesso.</p>
           )}
         </div>
+
+        {ehCliente && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <p className="text-xs text-slate-500">
+              O acesso de cliente enxerga apenas os próprios vouchers. Não usa grupo de lojas nem perfil de acesso.
+            </p>
+            {clienteJaVinculado ? (
+              <p className="text-sm font-medium text-slate-700">Cliente vinculado a este acesso (não pode ser alterado).</p>
+            ) : clienteEscolhido ? (
+              <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                <span>
+                  {clienteEscolhido.nome} — CPF {mascararCpf(clienteEscolhido.cpf)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setClienteEscolhido(null)}
+                  className="text-xs font-medium text-slate-500 hover:text-slate-700"
+                >
+                  Trocar
+                </button>
+              </div>
+            ) : (
+              <div>
+                <FieldLabel htmlFor="usuario-cliente-cpf">CPF do cliente</FieldLabel>
+                <div className="flex gap-2">
+                  <input
+                    id="usuario-cliente-cpf"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="000.000.000-00"
+                    value={cpfBusca}
+                    onChange={(e) => setCpfBusca(formatCpf(e.target.value))}
+                    className={inputClass}
+                  />
+                  <button type="button" onClick={buscarCliente} disabled={buscandoCliente} className={btnSecondary}>
+                    {buscandoCliente ? 'Buscando…' : 'Buscar'}
+                  </button>
+                </div>
+              </div>
+            )}
+            <FieldError message={erroCliente} />
+          </div>
+        )}
 
         {emEdicao && !proprioUsuario && (
           <label className="flex cursor-pointer items-center gap-3 text-sm text-slate-700">

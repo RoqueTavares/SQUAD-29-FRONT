@@ -26,3 +26,8 @@ export function descreverBeneficio(
   const nome = tipo?.nome ?? 'Benefício'
   return valor == null ? nome : `${nome} — ${formatarValorBeneficio(tipo, valor)}`
 }
+
+/** A API devolve taxas como fração (0–1): 0,25 → "25%". */
+export function formatarPercentual(taxa: number): string {
+  return `${(taxa * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+}

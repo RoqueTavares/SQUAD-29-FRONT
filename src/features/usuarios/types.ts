@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
-export type TipoPerfil = 'Administrador' | 'Gestor' | 'Personalizado'
+export type TipoPerfil = 'Administrador' | 'Gestor' | 'Personalizado' | 'Cliente'
+
+/** Valor do select de perfil para o usuário do portal do cliente (sem grupo nem perfil de acesso). */
+export const PERFIL_CLIENTE = 'Cliente'
 
 export interface UsuarioAdmin {
   id: string
@@ -13,6 +16,7 @@ export interface UsuarioAdmin {
   ativo: boolean
   perfilAcessoId: string | null
   perfilAcessoNome: string | null
+  clienteId?: string | null
   permissoes: string[]
 }
 
@@ -39,6 +43,7 @@ export interface CriarUsuarioDto {
   senha: string
   perfil: TipoPerfil
   perfilAcessoId?: string
+  clienteId?: string
 }
 
 export interface AtualizarUsuarioDto {

@@ -19,6 +19,17 @@ function extrairMensagem(data: ErroResponseApi): string | undefined {
   return data.mensagem ?? data.message
 }
 
+/** Lista de mensagens do erro: aceita `erros[]` estruturado ou uma string única separada por ';'. */
+export function getErrorList(error: unknown): string[] {
+  if (!isAxiosError(error)) return []
+  const data = error.response?.data as ErroResponseApi | undefined
+  if (!data) return []
+  const bruto = data.erros?.length
+    ? data.erros.map((e) => e.mensagem ?? '')
+    : (data.mensagem ?? data.message ?? '').split(';')
+  return bruto.map((m) => m.trim()).filter(Boolean)
+}
+
 export function getErrorMessage(error: unknown, fallback = 'Ocorreu um erro inesperado.'): string {
   if (isAxiosError(error)) {
     const data = error.response?.data as ErroResponseApi | undefined

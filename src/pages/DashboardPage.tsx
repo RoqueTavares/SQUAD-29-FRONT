@@ -1,17 +1,21 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, CalendarClock, ClipboardCheck, Megaphone, type LucideIcon } from 'lucide-react'
+import { Activity, CalendarClock, ClipboardCheck, Megaphone, Ticket, type LucideIcon } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
+import { ErroConsulta } from '@/components/common/ErroConsulta'
+import { btnSecondary, inputClass } from '@/components/common/form'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import { usePermissao } from '@/features/auth/usePermissao'
 import { PERMISSOES } from '@/features/auth/perfis'
-import { listarCampanhas } from '@/features/campanhas/services/campanhas.service'
+import { listarCampanhas, obterDesempenhoResumo } from '@/features/campanhas/services/campanhas.service'
+import { formatarPercentual } from '@/features/campanhas/format'
 import { listarSolicitacoes } from '@/features/aprovacao/services/solicitacoes.service'
 import { STATUS_AGUARDANDO } from '@/features/aprovacao/types'
 import { getErrorMessage } from '@/lib/api-error'
-import { formatDateOnly, formatDateTime } from '@/lib/utils'
+import { formatCurrency, formatDateOnly, formatDateTime } from '@/lib/utils'
 import { tomSituacaoCampanha, tomStatusCampanha } from '@/lib/status'
 
 interface MetricaProps {
@@ -37,6 +41,110 @@ function Metrica({ titulo, valor, detalhe, icon: Icon, to, carregando }: Metrica
     </div>
   )
   return to ? <Link to={to}>{conteudo}</Link> : conteudo
+}
+
+function Indicador({ rotulo, valor, destaque = false }: { rotulo: string; valor: string | number; destaque?: boolean }) {
+  return (
+    <div className={`rounded-xl px-4 py-3 ${destaque ? 'bg-blue-50' : 'bg-slate-50'}`}>
+      <dt className="text-xs text-slate-500">{rotulo}</dt>
+      <dd className="mt-1 text-xl font-bold text-slate-900">{valor}</dd>
+    </div>
+  )
+}
+
+function DesempenhoVouchers() {
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  const periodoInvalido = !!de && !!ate && ate < de
+
+  const query = useQuery({
+    queryKey: ['campanhas', 'desempenho-resumo', de, ate],
+    queryFn: () => obterDesempenhoResumo(de || undefined, ate || undefined),
+    enabled: !periodoInvalido,
+  })
+  const r = query.data
+
+  return (
+    <Card
+      title="Desempenho de vouchers"
+      subtitle={r ? `${r.totalCampanhas} ${r.totalCampanhas === 1 ? 'campanha' : 'campanhas'} no período` : undefined}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="dash-de">
+            De
+          </label>
+          <input id="dash-de" type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} className={`${inputClass} w-auto py-1.5`} />
+          <span className="text-xs text-slate-400">até</span>
+          <label className="sr-only" htmlFor="dash-ate">
+            Até
+          </label>
+          <input id="dash-ate" type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} className={`${inputClass} w-auto py-1.5`} />
+          {(de || ate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDe('')
+                setAte('')
+              }}
+              className={`${btnSecondary} px-3 py-1.5 text-xs`}
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+      }
+    >
+      {periodoInvalido ? (
+        <p role="alert" className="text-sm text-red-600">
+          A data final deve ser igual ou posterior à data inicial.
+        </p>
+      ) : query.isLoading ? (
+        <LoadingState message="Carregando desempenho…" />
+      ) : query.isError ? (
+        <ErroConsulta
+          message={getErrorMessage(query.error, 'Não foi possível carregar o desempenho dos vouchers.')}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      ) : !r || r.gerados === 0 ? (
+        <EmptyState icon={Ticket} title="Nenhum voucher gerado no período" description="Ajuste o período ou aguarde novas compras elegíveis." />
+      ) : (
+        <div className="space-y-6">
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Indicador rotulo="Gerados" valor={r.gerados} />
+            <Indicador rotulo="Utilizados" valor={r.porStatus.utilizado} />
+            <Indicador rotulo="Expirados" valor={r.porStatus.expirado} />
+            <Indicador rotulo="Taxa de utilização" valor={formatarPercentual(r.taxaUtilizacao)} destaque />
+            <Indicador rotulo="Clientes contemplados" valor={r.clientesContemplados} />
+            <Indicador rotulo="Desconto total" valor={formatCurrency(r.descontoTotal)} destaque />
+          </dl>
+
+          <div>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Top campanhas</h3>
+            {r.topCampanhas.length === 0 ? (
+              <p className="text-sm text-slate-400">Sem campanhas com vouchers no período.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                {r.topCampanhas.map((c) => (
+                  <li key={c.campanhaId}>
+                    <Link to={`/campanhas/${c.campanhaId}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-blue-50/30">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">{c.nome}</p>
+                        <p className="text-xs text-slate-400">
+                          {c.gerados} gerados · {c.utilizados} utilizados · {formatarPercentual(c.taxaUtilizacao)}
+                        </p>
+                      </div>
+                      <span className="flex-shrink-0 text-sm font-medium text-slate-700">{formatCurrency(c.descontoTotal)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
+  )
 }
 
 export default function DashboardPage() {
@@ -118,6 +226,8 @@ export default function DashboardPage() {
           />
         )}
       </div>
+
+      {verCampanhas && <DesempenhoVouchers />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {verCampanhas && (

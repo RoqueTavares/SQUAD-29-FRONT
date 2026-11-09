@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Check, Plus, Trash2 } from 'lucide-react'
 import { Card } from '@/components/common/Card'
-import { ErrorState, LoadingState } from '@/components/common/EmptyState'
+import { LoadingState } from '@/components/common/EmptyState'
+import { ErroConsulta } from '@/components/common/ErroConsulta'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useToast } from '@/components/common/ToastProvider'
 import {
@@ -19,7 +20,7 @@ import {
 } from '@/components/common/form'
 import { usePermissao } from '@/features/auth/usePermissao'
 import { PERMISSOES } from '@/features/auth/perfis'
-import { listarGruposLojas } from '@/features/lojas/services/gruposLojas.service'
+import { listarGruposLojas } from '@/features/grupos-lojas/services/gruposLojas.service'
 import { useCanais, useLojas, useTiposBeneficio } from '@/hooks/useCadastros'
 import { getErrorMessage } from '@/lib/api-error'
 import {
@@ -273,7 +274,7 @@ export default function NovaCampanhaPage() {
   }
 
   const carregando = gruposQuery.isLoading || lojasQuery.isLoading || canaisQuery.isLoading || tiposQuery.isLoading
-  const erroCarga = gruposQuery.error ?? lojasQuery.error ?? canaisQuery.error ?? tiposQuery.error
+  const podeGerenciarLojas = can(PERMISSOES.lojasGerenciar)
 
   if (!ehAdmin) {
     return (
@@ -315,8 +316,6 @@ export default function NovaCampanhaPage() {
       <Card>
         {carregando ? (
           <LoadingState message="Carregando cadastros…" />
-        ) : erroCarga ? (
-          <ErrorState message={getErrorMessage(erroCarga, 'Não foi possível carregar os cadastros.')} />
         ) : (
           <div className="space-y-6">
             {etapa === 0 && (
@@ -366,6 +365,7 @@ export default function NovaCampanhaPage() {
                     id="c-grupo"
                     className={selectClass}
                     value={form.grupoId}
+                    disabled={gruposQuery.isError}
                     onChange={(e) => setForm((f) => ({ ...f, grupoId: e.target.value, lojaIds: [] }))}
                   >
                     <option value="">Selecione um grupo</option>
@@ -376,6 +376,25 @@ export default function NovaCampanhaPage() {
                     ))}
                   </select>
                   <FieldError message={erros.grupoId} />
+                  {gruposQuery.isError && (
+                    <ErroConsulta
+                      message={getErrorMessage(gruposQuery.error, 'Não foi possível carregar os grupos de lojas.')}
+                      onRetry={() => void gruposQuery.refetch()}
+                      retrying={gruposQuery.isFetching}
+                    />
+                  )}
+                  {gruposQuery.isSuccess && grupos.length === 0 && (
+                    <p className="mt-1.5 text-xs text-amber-700">
+                      Cadastre um grupo primeiro.{' '}
+                      {podeGerenciarLojas ? (
+                        <Link to="/grupos-lojas" className="font-semibold underline">
+                          Ir para Grupos de Lojas
+                        </Link>
+                      ) : (
+                        'Peça a um administrador para cadastrar um grupo de lojas.'
+                      )}
+                    </p>
+                  )}
                 </div>
 
                 <fieldset>
@@ -396,7 +415,13 @@ export default function NovaCampanhaPage() {
                       </button>
                     )}
                   </legend>
-                  {!form.grupoId ? (
+                  {lojasQuery.isError ? (
+                    <ErroConsulta
+                      message={getErrorMessage(lojasQuery.error, 'Não foi possível carregar as lojas.')}
+                      onRetry={() => void lojasQuery.refetch()}
+                      retrying={lojasQuery.isFetching}
+                    />
+                  ) : !form.grupoId ? (
                     <p className="text-xs text-slate-400">Selecione um grupo para listar as lojas.</p>
                   ) : lojasDoGrupo.length === 0 ? (
                     <p className="text-xs text-slate-400">Este grupo não possui lojas cadastradas.</p>
@@ -418,13 +443,23 @@ export default function NovaCampanhaPage() {
 
                 <fieldset>
                   <legend className="mb-1.5 text-sm font-medium text-slate-700">Canais permitidos *</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {canais.map((c) => (
-                      <ChipOpcao key={c.id} ativo={form.canalIds.includes(c.id)} onClick={() => alternar('canalIds', c.id)}>
-                        {c.nome}
-                      </ChipOpcao>
-                    ))}
-                  </div>
+                  {canaisQuery.isError ? (
+                    <ErroConsulta
+                      message={getErrorMessage(canaisQuery.error, 'Não foi possível carregar os canais.')}
+                      onRetry={() => void canaisQuery.refetch()}
+                      retrying={canaisQuery.isFetching}
+                    />
+                  ) : canais.length === 0 ? (
+                    <p className="text-xs text-slate-400">Nenhum canal cadastrado.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {canais.map((c) => (
+                        <ChipOpcao key={c.id} ativo={form.canalIds.includes(c.id)} onClick={() => alternar('canalIds', c.id)}>
+                          {c.nome}
+                        </ChipOpcao>
+                      ))}
+                    </div>
+                  )}
                   <FieldError message={erros.canalIds} />
                 </fieldset>
               </>
@@ -544,6 +579,7 @@ export default function NovaCampanhaPage() {
                     id="c-tipo-beneficio"
                     className={selectClass}
                     value={form.tipoBeneficioId}
+                    disabled={tiposQuery.isError}
                     onChange={(e) => set('tipoBeneficioId', e.target.value)}
                   >
                     <option value="">Selecione um tipo</option>
@@ -554,6 +590,13 @@ export default function NovaCampanhaPage() {
                     ))}
                   </select>
                   <FieldError message={erros.tipoBeneficioId} />
+                  {tiposQuery.isError && (
+                    <ErroConsulta
+                      message={getErrorMessage(tiposQuery.error, 'Não foi possível carregar os tipos de benefício.')}
+                      onRetry={() => void tiposQuery.refetch()}
+                      retrying={tiposQuery.isFetching}
+                    />
+                  )}
                 </div>
 
                 <div className="max-w-xs">

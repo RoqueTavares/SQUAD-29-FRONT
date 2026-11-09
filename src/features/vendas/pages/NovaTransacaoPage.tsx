@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { Plus, Trash2, CheckCircle2, XCircle, RefreshCw } from 'lucide-react'
 import { useToast } from '@/components/common/ToastProvider'
 import { Card, InfoGrid } from '@/components/common/Card'
 import { PageHeader } from '@/components/common/PageHeader'
+import { ErroConsulta } from '@/components/common/ErroConsulta'
 import { StatusBadge } from '@/components/common/StatusBadge'
 import {
   btnPrimary,
@@ -27,6 +29,7 @@ import {
 import { useCanais, useLojas } from '@/hooks/useCadastros'
 import {
   registrarTransacao,
+  buscarClientePorCpf,
   criarOuSincronizarCliente,
   type ItemTransacaoRequest,
   type TransacaoResponse,
@@ -87,17 +90,27 @@ export default function NovaTransacaoPage() {
   async function identificarCliente() {
     const cpfLimpo = somenteDigitos(cpf)
     if (cpfLimpo.length !== 11) return setErroCliente('O CPF deve ter 11 dígitos.')
-    if (!nomeCliente.trim()) return setErroCliente('Informe o nome do cliente.')
 
     setErroCliente('')
     setBuscandoCliente(true)
     try {
-      const cliente = await criarOuSincronizarCliente(cpfLimpo, nomeCliente.trim())
+      let cliente = await buscarClientePorCpf(cpfLimpo)
+      if (!cliente) {
+        if (!nomeCliente.trim()) {
+          setErroCliente('Cliente não cadastrado. Informe o nome para cadastrá-lo.')
+          return
+        }
+        cliente = await criarOuSincronizarCliente(cpfLimpo, nomeCliente.trim())
+      }
       setClienteId(cliente.id)
       setNomeCliente(cliente.nome)
       showToast(`Cliente ${cliente.nome} identificado.`)
     } catch (err) {
-      setErroCliente(getErrorMessage(err, 'Não foi possível identificar o cliente.'))
+      setErroCliente(
+        isAxiosError(err) && err.response?.status === 403
+          ? 'Seu perfil não pode cadastrar clientes. Peça a quem tem permissão para cadastrar este cliente e tente novamente.'
+          : getErrorMessage(err, 'Não foi possível identificar o cliente.')
+      )
     } finally {
       setBuscandoCliente(false)
     }
@@ -131,7 +144,7 @@ export default function NovaTransacaoPage() {
         categoriaId: it.categoriaId.trim() || null,
         descricao: it.descricao.trim() || null,
         quantidade: Number(it.quantidade),
-        valorUnitario: parseDecimalBR(it.valorUnitario) ?? 0,
+        valorUnitario: Math.round((parseDecimalBR(it.valorUnitario) ?? 0) * 100) / 100,
       }))
       return registrarTransacao({
         clienteId,
@@ -139,6 +152,7 @@ export default function NovaTransacaoPage() {
         lojaId,
         canalId,
         codigoVoucher: codigoVoucher.trim() || null,
+        valorTotal: totalEmCentavos(itens) / 100,
         itens: itensApi,
       })
     },
@@ -282,7 +296,7 @@ export default function NovaTransacaoPage() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="nome-cliente">Nome do cliente</FieldLabel>
+              <FieldLabel htmlFor="nome-cliente">Nome do cliente (apenas para novo cadastro)</FieldLabel>
               <input
                 id="nome-cliente"
                 placeholder="Nome completo"
@@ -346,8 +360,14 @@ export default function NovaTransacaoPage() {
 
           <div>
             <FieldLabel htmlFor="loja">Loja</FieldLabel>
-            <select id="loja" value={lojaId} onChange={(e) => setLojaId(e.target.value)} className={selectClass}>
-              <option value="">Selecione uma loja</option>
+            <select
+              id="loja"
+              value={lojaId}
+              onChange={(e) => setLojaId(e.target.value)}
+              disabled={lojasQuery.isLoading || lojasQuery.isError}
+              className={selectClass}
+            >
+              <option value="">{lojasQuery.isLoading ? 'Carregando lojas…' : 'Selecione uma loja'}</option>
               {lojas.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.nome}
@@ -356,14 +376,24 @@ export default function NovaTransacaoPage() {
             </select>
             <FieldError message={erros.loja} />
             {lojasQuery.isError && (
-              <FieldError message={getErrorMessage(lojasQuery.error, 'Não foi possível carregar as lojas.')} />
+              <ErroConsulta
+                message={getErrorMessage(lojasQuery.error, 'Não foi possível carregar as lojas.')}
+                onRetry={() => void lojasQuery.refetch()}
+                retrying={lojasQuery.isFetching}
+              />
             )}
           </div>
 
           <div>
             <FieldLabel htmlFor="canal">Canal de venda</FieldLabel>
-            <select id="canal" value={canalId} onChange={(e) => setCanalId(e.target.value)} className={selectClass}>
-              <option value="">Selecione um canal</option>
+            <select
+              id="canal"
+              value={canalId}
+              onChange={(e) => setCanalId(e.target.value)}
+              disabled={canaisQuery.isLoading || canaisQuery.isError}
+              className={selectClass}
+            >
+              <option value="">{canaisQuery.isLoading ? 'Carregando canais…' : 'Selecione um canal'}</option>
               {canais.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nome}
@@ -372,7 +402,11 @@ export default function NovaTransacaoPage() {
             </select>
             <FieldError message={erros.canal} />
             {canaisQuery.isError && (
-              <FieldError message={getErrorMessage(canaisQuery.error, 'Não foi possível carregar os canais.')} />
+              <ErroConsulta
+                message={getErrorMessage(canaisQuery.error, 'Não foi possível carregar os canais.')}
+                onRetry={() => void canaisQuery.refetch()}
+                retrying={canaisQuery.isFetching}
+              />
             )}
           </div>
         </div>

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
 import { useSortable } from '@/hooks/useSortable'
@@ -17,10 +16,9 @@ import { btnPrimary, btnSmallDanger, btnSmallEdit, tdClass, thClass } from '@/co
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
 import { tomStatusCadastro } from '@/lib/status'
-import { useLojas, useRemoverLoja } from '@/hooks/useCadastros'
+import { useGruposLojas, useLojas, useRemoverLoja } from '@/hooks/useCadastros'
 import type { Loja } from '../types'
 import { LojaFormDialog } from '../components/LojaFormDialog'
-import { listarGruposLojas } from '../services/gruposLojas.service'
 
 const PAGE_SIZE = 8
 
@@ -28,7 +26,7 @@ type ColunaOrdenavel = 'nome' | 'status' | 'createdAt'
 
 export default function LojasPage() {
   const { data: lojas = [], isLoading, isError, error } = useLojas()
-  const { data: grupos = [] } = useQuery({ queryKey: ['grupos-lojas'], queryFn: listarGruposLojas })
+  const { data: grupos = [] } = useGruposLojas()
   const removerLoja = useRemoverLoja()
   const { showToast } = useToast()
 

@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { api } from '@/lib/api'
 
 // A API serializa e desserializa em camelCase (System.Text.Json padrão do ASP.NET).
@@ -69,6 +70,17 @@ export async function registrarTransacao(dto: RegistrarTransacaoRequest): Promis
     valorTotal: dto.valorTotal ?? null,
   })
   return res.data
+}
+
+/** Busca por CPF (com ou sem máscara). A API responde 404 quando o cliente não está cadastrado: aqui vira `null`. */
+export async function buscarClientePorCpf(cpf: string): Promise<ClienteResponse | null> {
+  try {
+    const res = await api.get<ClienteResponse>('/api/v1/clientes', { params: { cpf } })
+    return res.data
+  } catch (err) {
+    if (isAxiosError(err) && err.response?.status === 404) return null
+    throw err
+  }
 }
 
 export async function criarOuSincronizarCliente(cpf: string, nome: string): Promise<ClienteResponse> {

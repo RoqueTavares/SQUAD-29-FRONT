@@ -19,7 +19,7 @@ import {
 import { useToast } from '@/components/common/ToastProvider'
 import { usePermissao } from '@/features/auth/usePermissao'
 import { PERMISSOES } from '@/features/auth/perfis'
-import { getErrorMessage } from '@/lib/api-error'
+import { getErrorList, getErrorMessage } from '@/lib/api-error'
 import { formatCurrency, formatDateOnly } from '@/lib/utils'
 import { tomStatusCampanha } from '@/lib/status'
 import { aprovarSolicitacao, obterSolicitacao, rejeitarSolicitacao } from '../services/solicitacoes.service'
@@ -34,6 +34,7 @@ export default function DetalheSolicitacaoPage() {
 
   const [confirmandoAprovacao, setConfirmandoAprovacao] = useState(false)
   const [rejeitando, setRejeitando] = useState(false)
+  const [pendencias, setPendencias] = useState<string[]>([])
   const [justificativa, setJustificativa] = useState('')
   const [erroJustificativa, setErroJustificativa] = useState('')
 
@@ -52,11 +53,19 @@ export default function DetalheSolicitacaoPage() {
     mutationFn: () => aprovarSolicitacao(id),
     onSuccess: () => {
       aposDecisao()
+      setPendencias([])
       showToast('Campanha aprovada e publicada.')
       setConfirmandoAprovacao(false)
     },
     onError: (err) => {
-      showToast(getErrorMessage(err, 'Não foi possível aprovar a campanha.'), 'error')
+      const lista = getErrorList(err)
+      if (lista.length > 1) {
+        setPendencias(lista)
+        showToast('A campanha tem pendências que bloqueiam a aprovação.', 'error')
+      } else {
+        setPendencias([])
+        showToast(getErrorMessage(err, 'Não foi possível aprovar a campanha.'), 'error')
+      }
       setConfirmandoAprovacao(false)
     },
   })
@@ -141,6 +150,20 @@ export default function DetalheSolicitacaoPage() {
         <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700">
           Você não tem permissão para aprovar ou rejeitar solicitações.
         </p>
+      )}
+
+      {pendencias.length > 0 && (
+        <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p className="font-semibold">Pendências que bloqueiam a aprovação:</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {pendencias.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-red-600">
+            Peça a quem criou a campanha para completar as regras e restrições, ou rejeite a solicitação.
+          </p>
+        </div>
       )}
 
       <Card flush title="Dados da campanha">

@@ -88,3 +88,20 @@ export async function listarVouchersDaCampanha(
 export async function cancelarVoucher(codigo: string): Promise<void> {
   await api.patch(`/api/v1/vouchers/${encodeURIComponent(codigo)}/status`, { novoStatus: 'Cancelado' })
 }
+
+/** Portal do cliente: o cliente é sempre o do token (a API ignora qualquer id). */
+export async function listarMeusVouchers(
+  status?: string,
+  page = 1,
+  pageSize = 12
+): Promise<PagedResult<VoucherResumoResponse>> {
+  const res = await api.get<PagedResult<VoucherResumoResponse>>('/api/v1/meus-vouchers', {
+    params: { status: status || undefined, page, pageSize },
+  })
+  return res.data
+}
+
+export async function obterMeuVoucher(codigo: string): Promise<VoucherDetalheResponse> {
+  const res = await api.get<VoucherDetalheResponse>(`/api/v1/meus-vouchers/${encodeURIComponent(codigo)}`)
+  return res.data
+}

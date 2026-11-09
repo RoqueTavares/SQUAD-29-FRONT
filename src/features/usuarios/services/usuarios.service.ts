@@ -20,6 +20,8 @@ export async function listarUsuarios(): Promise<UsuarioAdmin[]> {
   return res.data.items
 }
 
+export { buscarClientePorCpf } from '@/features/vendas/services/transacoes.service'
+
 export async function criarUsuario(dados: CriarUsuarioDto): Promise<UsuarioAdmin> {
   const res = await api.post<UsuarioAdmin>('/api/v1/usuarios', dados)
   return res.data

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Modal } from '@/components/common/Modal'
 import {
   btnPrimary,
@@ -15,9 +15,11 @@ import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatCnpj } from '@/lib/utils'
 import { STATUS_CADASTRO_OPCOES } from '@/lib/status'
-import { useAtualizarLoja, useCriarLoja } from '@/hooks/useCadastros'
+import { useAtualizarLoja, useCriarLoja, useGruposLojas } from '@/hooks/useCadastros'
 import { lojaFormSchema, type Loja, type LojaFormValues } from '../types'
-import { listarGruposLojas } from '../services/gruposLojas.service'
+import { ErroConsulta } from '@/components/common/ErroConsulta'
+import { usePermissao } from '@/features/auth/usePermissao'
+import { PERMISSOES } from '@/features/auth/perfis'
 
 interface LojaFormDialogProps {
   open: boolean
@@ -33,10 +35,10 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
   const atualizarLoja = useAtualizarLoja()
   const emEdicao = !!loja
 
-  const { data: grupos = [] } = useQuery({
-    queryKey: ['grupos-lojas'],
-    queryFn: listarGruposLojas,
-  })
+  const { can } = usePermissao()
+  const gruposQuery = useGruposLojas()
+  const grupos = gruposQuery.data ?? []
+  const semGrupos = !emEdicao && gruposQuery.isSuccess && grupos.length === 0
 
   const {
     register,
@@ -117,6 +119,23 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
             </select>
           )}
           <FieldError message={errors.grupoId?.message} />
+          {gruposQuery.isError && (
+            <ErroConsulta
+              message={getErrorMessage(gruposQuery.error, 'Não foi possível carregar os grupos de lojas.')}
+              onRetry={() => void gruposQuery.refetch()}
+              retrying={gruposQuery.isFetching}
+            />
+          )}
+          {semGrupos && (
+            <p className="mt-1.5 text-xs text-amber-700">
+              Cadastre um grupo primeiro.{' '}
+              {can(PERMISSOES.lojasGerenciar) && (
+                <Link to="/grupos-lojas" onClick={onClose} className="font-semibold underline">
+                  Ir para Grupos de Lojas
+                </Link>
+              )}
+            </p>
+          )}
           {emEdicao && <p className="mt-1 text-xs text-slate-400">O grupo não pode ser alterado após o cadastro.</p>}
         </div>
 
@@ -156,7 +175,7 @@ export function LojaFormDialog({ open, onClose, loja }: LojaFormDialogProps) {
           <button type="button" onClick={onClose} className={btnSecondary}>
             Cancelar
           </button>
-          <button type="submit" disabled={isSubmitting} className={btnPrimary}>
+          <button type="submit" disabled={isSubmitting || semGrupos} className={btnPrimary}>
             {isSubmitting ? 'Salvando…' : 'Salvar'}
           </button>
         </div>

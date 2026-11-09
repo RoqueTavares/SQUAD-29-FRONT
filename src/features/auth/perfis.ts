@@ -35,11 +35,13 @@ export const PERMISSOES = {
   tiposGerenciar: 'tipos.gerenciar',
   logsVer: 'logs.ver',
   usuariosGerenciar: 'usuarios.gerenciar',
+  meusVouchersVer: 'meus_vouchers.ver',
 } as const
 
 export type Permissao = (typeof PERMISSOES)[keyof typeof PERMISSOES]
 
-const TODAS: string[] = Object.values(PERMISSOES)
+// Administrador não tem permissões do portal do cliente (meus_vouchers.*).
+const TODAS: string[] = Object.values(PERMISSOES).filter((p) => p !== PERMISSOES.meusVouchersVer)
 
 const PADRAO_GESTOR: string[] = [
   PERMISSOES.campanhasVer,
@@ -61,6 +63,7 @@ export function permissoesDe(usuario: Usuario | null): string[] {
   const papel = papelDe(usuario)
   if (papel === 'admin') return TODAS
   if (papel === 'gestor') return PADRAO_GESTOR
+  if (papel === 'cliente') return [PERMISSOES.meusVouchersVer]
   return []
 }
 

@@ -1,6 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { atualizarLoja, criarLoja, listarLojas, removerLoja } from '@/features/lojas/services/lojas.service'
 import type { AtualizarLojaDto, CriarLojaDto, Loja } from '@/features/lojas/types'
+import {
+  atualizarGrupoLojas,
+  criarGrupoLojas,
+  listarGruposLojas,
+  removerGrupoLojas,
+} from '@/features/grupos-lojas/services/gruposLojas.service'
+import type { AtualizarGrupoLojasDto, CriarGrupoLojasDto, GrupoLojas } from '@/features/grupos-lojas/types'
 import { atualizarCanal, criarCanal, listarCanais, removerCanal } from '@/features/canais/services/canais.service'
 import type { AtualizarCanalDto, Canal, CriarCanalDto } from '@/features/canais/types'
 import {
@@ -98,3 +105,14 @@ export const useTiposBeneficio = tiposBeneficioHooks.useListar
 export const useCriarTipoBeneficio = tiposBeneficioHooks.useCriar
 export const useAtualizarTipoBeneficio = tiposBeneficioHooks.useAtualizar
 export const useRemoverTipoBeneficio = tiposBeneficioHooks.useRemover
+
+const gruposLojasHooks = createCrudHooks<GrupoLojas, CriarGrupoLojasDto, AtualizarGrupoLojasDto>('grupos-lojas', {
+  listar: listarGruposLojas,
+  criar: criarGrupoLojas,
+  atualizar: atualizarGrupoLojas,
+  remover: removerGrupoLojas,
+})
+export const useGruposLojas = gruposLojasHooks.useListar
+export const useCriarGrupoLojas = gruposLojasHooks.useCriar
+export const useAtualizarGrupoLojas = gruposLojasHooks.useAtualizar
+export const useRemoverGrupoLojas = gruposLojasHooks.useRemover

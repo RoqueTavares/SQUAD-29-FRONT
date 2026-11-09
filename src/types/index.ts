@@ -24,4 +24,6 @@ export interface Usuario {
   /** Nome do perfil de acesso personalizado, quando houver. */
   perfilAcesso?: string
   grupo_id?: string
+  /** Cliente vinculado (somente usuários do portal do cliente). */
+  clienteId?: string
 }

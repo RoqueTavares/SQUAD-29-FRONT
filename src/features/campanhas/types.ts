@@ -17,6 +17,8 @@ export interface Campanha {
   createdAt: string
   updatedAt: string
   valorBeneficio: number | null
+  /** Motivo da rejeição, quando a API o expõe (ainda opcional no contrato). */
+  justificativaRejeicao?: string | null
 }
 
 export interface CriarCampanhaDto {
@@ -114,4 +116,47 @@ export interface PagedResult<T> {
 // Status que a API aceita editar/excluir (CampanhaService.StatusEditaveis).
 export function campanhaEditavel(status: string): boolean {
   return status === 'Rascunho' || status === 'Aguardando análise'
+}
+
+// Status em que a campanha já foi publicada e pode ser inativada (PENDENTE: valores de status em definição).
+export function campanhaPublicada(status: string): boolean {
+  return status === 'Aprovada' || status === 'Ativa'
+}
+
+export function campanhaRejeitada(status: string): boolean {
+  return status === 'Rejeitada'
+}
+
+export interface DesempenhoCampanha {
+  gerados: number
+  utilizados: number
+  expirados: number
+  clientesContemplados: number
+  taxaUtilizacao: number
+}
+
+export interface DesempenhoItem {
+  campanhaId: string
+  nome: string
+  status: string
+  gerados: number
+  utilizados: number
+  expirados: number
+  cancelados: number
+  clientesContemplados: number
+  taxaUtilizacao: number
+  descontoTotal: number
+}
+
+export interface DesempenhoResumo {
+  de: string | null
+  ate: string | null
+  totalCampanhas: number
+  gerados: number
+  porStatus: { disponivel: number; utilizado: number; expirado: number; cancelado: number }
+  clientesContemplados: number
+  taxaUtilizacao: number
+  descontoTotal: number
+  topCampanhas: DesempenhoItem[]
+  porCampanha: DesempenhoItem[]
 }

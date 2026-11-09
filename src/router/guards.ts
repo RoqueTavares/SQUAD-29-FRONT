@@ -18,7 +18,9 @@ export function exigirPapel(...papeis: PapelUsuario[]) {
     const papel = papelDe(usuario)
     if (papeis.length > 0 && !papeis.includes(papel)) {
       const { pathname } = new URL(request.url)
-      throw redirect(pathname === '/' ? rotaInicial(papel) : '/acesso-negado')
+      // Cliente não entra na área interna e a equipe não entra no portal: cada um volta à sua página inicial.
+      const cruzouAreas = papeis.includes('cliente') !== (papel === 'cliente')
+      throw redirect(pathname === '/' || cruzouAreas ? rotaInicial(papel) : '/acesso-negado')
     }
 
     return null
