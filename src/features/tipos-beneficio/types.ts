@@ -15,7 +15,7 @@ export const tipoBeneficioFormSchema = z.object({
   nome: z.string().min(1, 'Informe o nome do tipo de benefício'),
   descricao: z.string().optional(),
   unidadeValor: z.string().optional(),
-  ativo: z.boolean().default(true),
+  ativo: z.boolean(),
 })
 
 export type TipoBeneficioFormValues = z.infer<typeof tipoBeneficioFormSchema>

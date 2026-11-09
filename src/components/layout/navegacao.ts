@@ -5,8 +5,11 @@ import {
   Ticket,
   ShoppingCart,
   Store,
+  Flag,
   Radio,
   Gift,
+  WalletCards,
+  History,
   type LucideIcon,
 } from 'lucide-react'
 import type { PapelUsuario } from '@/types'
@@ -42,10 +45,11 @@ export const MENU_INTERNO: SecaoMenu[] = [
         contador: 'campanhas',
       },
       {
+        // Exclusivo do Gestor (ver US002 em docs/CONTEXTO_SISTEMA.md do SQUAD-29-BACK).
         to: '/aprovacao',
         label: 'Fila de Aprovação',
         icon: Users,
-        papeis: ['admin', 'gestor'],
+        papeis: ['gestor'],
         contador: 'solicitacoes',
       },
     ],
@@ -54,6 +58,7 @@ export const MENU_INTERNO: SecaoMenu[] = [
     titulo: 'Operação',
     itens: [
       { to: '/vouchers', label: 'Vouchers', icon: Ticket, papeis: ['admin', 'gestor'] },
+      { to: '/vouchers-cliente', label: 'Meus Vouchers', icon: WalletCards, papeis: ['admin', 'gestor'] },
       { to: '/vendas/nova', label: 'Nova Venda', icon: ShoppingCart, papeis: ['admin', 'gestor'] },
     ],
   },
@@ -61,8 +66,20 @@ export const MENU_INTERNO: SecaoMenu[] = [
     titulo: 'Cadastros',
     itens: [
       { to: '/lojas', label: 'Lojas', icon: Store, papeis: ['admin', 'gestor'] },
+      { to: '/bandeiras', label: 'Bandeiras', icon: Flag, papeis: ['admin', 'gestor'] },
       { to: '/canais', label: 'Canais', icon: Radio, papeis: ['admin', 'gestor'] },
       { to: '/tipos-beneficio', label: 'Tipos de Benefício', icon: Gift, papeis: ['admin', 'gestor'] },
+    ],
+  },
+  {
+    titulo: 'Administração',
+    itens: [
+      {
+        to: '/historico-operacoes',
+        label: 'Histórico de operações',
+        icon: History,
+        papeis: ['admin'],
+      },
     ],
   },
 ]
