@@ -17,6 +17,8 @@ export interface Campanha {
   createdAt: string
   updatedAt: string
   valorBeneficio: number | null
+  /** Teto do desconto em R$ (opcional): limita, por exemplo, 20% de uma compra muito alta. */
+  valorMaximoDesconto?: number | null
   /** Motivo da rejeição, quando a API o expõe (ainda opcional no contrato). */
   justificativaRejeicao?: string | null
 }
@@ -30,6 +32,7 @@ export interface CriarCampanhaDto {
   lojaIds: string[]
   canalIds: string[]
   valorBeneficio: number | null
+  valorMaximoDesconto?: number | null
 }
 
 export type AtualizarCampanhaDto = Partial<CriarCampanhaDto>

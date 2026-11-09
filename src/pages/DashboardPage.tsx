@@ -29,7 +29,7 @@ interface MetricaProps {
 
 function Metrica({ titulo, valor, detalhe, icon: Icon, to, carregando }: MetricaProps) {
   const conteudo = (
-    <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition-colors hover:border-blue-200">
+    <div className="flex h-full min-h-[8.5rem] items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition-colors hover:border-blue-200">
       <div>
         <p className="text-sm font-medium text-slate-500">{titulo}</p>
         <p className="mt-2 text-3xl font-bold text-slate-900">{carregando ? '…' : (valor ?? '—')}</p>
@@ -40,7 +40,13 @@ function Metrica({ titulo, valor, detalhe, icon: Icon, to, carregando }: Metrica
       </div>
     </div>
   )
-  return to ? <Link to={to}>{conteudo}</Link> : conteudo
+  return to ? (
+    <Link to={to} className="block h-full">
+      {conteudo}
+    </Link>
+  ) : (
+    conteudo
+  )
 }
 
 function Indicador({ rotulo, valor, destaque = false }: { rotulo: string; valor: string | number; destaque?: boolean }) {
