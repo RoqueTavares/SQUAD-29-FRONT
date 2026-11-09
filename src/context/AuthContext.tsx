@@ -12,7 +12,7 @@ interface AuthContextType {
   usuario: Usuario | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (dados: LoginFormValues) => Promise<void>
+  login: (dados: LoginFormValues) => Promise<Usuario>
   logout: () => Promise<void>
 }
 
@@ -35,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const resposta = await loginService(dados)
     definirUsuario(resposta.usuario)
     setUsuario(resposta.usuario)
+    return resposta.usuario
   }
 
   const logout = async () => {

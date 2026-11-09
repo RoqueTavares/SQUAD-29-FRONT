@@ -7,12 +7,18 @@ interface UsuarioAutenticadoApi {
   nome: string
   email: string
   perfil: string
+  permissoes?: string[]
+  perfilAcessoNome?: string | null
+  clienteId?: string | null
 }
 
 function mapPapel(perfil: string): Usuario['papel'] {
   if (perfil.toLowerCase() === 'gestor') return 'gestor'
   if (perfil.toLowerCase() === 'administrador') return 'admin'
-  return 'admin'
+  // Perfis personalizados entram na área interna; o que podem fazer vem de `permissoes`.
+  if (perfil.toLowerCase() === 'personalizado') return 'gestor'
+  if (perfil.toLowerCase() === 'cliente') return 'cliente'
+  return 'gestor'
 }
 
 function mapUsuario(raw: UsuarioAutenticadoApi): Usuario {
@@ -20,8 +26,11 @@ function mapUsuario(raw: UsuarioAutenticadoApi): Usuario {
     id: raw.id,
     nome: raw.nome,
     email: raw.email,
-    perfil: raw.perfil,
+    perfil: raw.perfilAcessoNome ?? raw.perfil,
     papel: mapPapel(raw.perfil),
+    permissoes: raw.permissoes,
+    perfilAcesso: raw.perfilAcessoNome ?? undefined,
+    clienteId: raw.clienteId ?? undefined,
   }
 }
 

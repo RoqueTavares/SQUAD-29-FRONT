@@ -1,136 +1,310 @@
-import { TrendingUp, Ticket, Activity, Users } from 'lucide-react'
-import { useAppContext } from '@/context/AppContext'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Activity, CalendarClock, ClipboardCheck, Megaphone, Ticket, type LucideIcon } from 'lucide-react'
+import { Card } from '@/components/common/Card'
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
+import { PageHeader } from '@/components/common/PageHeader'
+import { ErroConsulta } from '@/components/common/ErroConsulta'
+import { btnSecondary, inputClass } from '@/components/common/form'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { usePermissao } from '@/features/auth/usePermissao'
+import { PERMISSOES } from '@/features/auth/perfis'
+import { listarCampanhas, obterDesempenhoResumo } from '@/features/campanhas/services/campanhas.service'
+import { formatarPercentual } from '@/features/campanhas/format'
+import { listarSolicitacoes } from '@/features/aprovacao/services/solicitacoes.service'
+import { STATUS_AGUARDANDO } from '@/features/aprovacao/types'
+import { getErrorMessage } from '@/lib/api-error'
+import { formatCurrency, formatDateOnly, formatDateTime } from '@/lib/utils'
+import { tomSituacaoCampanha, tomStatusCampanha } from '@/lib/status'
+
+interface MetricaProps {
+  titulo: string
+  valor: number | undefined
+  detalhe: string
+  icon: LucideIcon
+  to?: string
+  carregando: boolean
+}
+
+function Metrica({ titulo, valor, detalhe, icon: Icon, to, carregando }: MetricaProps) {
+  const conteudo = (
+    <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm transition-colors hover:border-blue-200">
+      <div>
+        <p className="text-sm font-medium text-slate-500">{titulo}</p>
+        <p className="mt-2 text-3xl font-bold text-slate-900">{carregando ? '…' : (valor ?? '—')}</p>
+        <p className="mt-1 text-xs text-slate-400">{detalhe}</p>
+      </div>
+      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#CBE1FF]">
+        <Icon className="h-6 w-6 text-[#155DFC]" aria-hidden="true" />
+      </div>
+    </div>
+  )
+  return to ? <Link to={to}>{conteudo}</Link> : conteudo
+}
+
+function Indicador({ rotulo, valor, destaque = false }: { rotulo: string; valor: string | number; destaque?: boolean }) {
+  return (
+    <div className={`rounded-xl px-4 py-3 ${destaque ? 'bg-blue-50' : 'bg-slate-50'}`}>
+      <dt className="text-xs text-slate-500">{rotulo}</dt>
+      <dd className="mt-1 text-xl font-bold text-slate-900">{valor}</dd>
+    </div>
+  )
+}
+
+function DesempenhoVouchers() {
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  const periodoInvalido = !!de && !!ate && ate < de
+
+  const query = useQuery({
+    queryKey: ['campanhas', 'desempenho-resumo', de, ate],
+    queryFn: () => obterDesempenhoResumo(de || undefined, ate || undefined),
+    enabled: !periodoInvalido,
+  })
+  const r = query.data
+
+  return (
+    <Card
+      title="Desempenho de vouchers"
+      subtitle={r ? `${r.totalCampanhas} ${r.totalCampanhas === 1 ? 'campanha' : 'campanhas'} no período` : undefined}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="dash-de">
+            De
+          </label>
+          <input id="dash-de" type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} className={`${inputClass} w-auto py-1.5`} />
+          <span className="text-xs text-slate-400">até</span>
+          <label className="sr-only" htmlFor="dash-ate">
+            Até
+          </label>
+          <input id="dash-ate" type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} className={`${inputClass} w-auto py-1.5`} />
+          {(de || ate) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDe('')
+                setAte('')
+              }}
+              className={`${btnSecondary} px-3 py-1.5 text-xs`}
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+      }
+    >
+      {periodoInvalido ? (
+        <p role="alert" className="text-sm text-red-600">
+          A data final deve ser igual ou posterior à data inicial.
+        </p>
+      ) : query.isLoading ? (
+        <LoadingState message="Carregando desempenho…" />
+      ) : query.isError ? (
+        <ErroConsulta
+          message={getErrorMessage(query.error, 'Não foi possível carregar o desempenho dos vouchers.')}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      ) : !r || r.gerados === 0 ? (
+        <EmptyState icon={Ticket} title="Nenhum voucher gerado no período" description="Ajuste o período ou aguarde novas compras elegíveis." />
+      ) : (
+        <div className="space-y-6">
+          <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Indicador rotulo="Gerados" valor={r.gerados} />
+            <Indicador rotulo="Utilizados" valor={r.porStatus.utilizado} />
+            <Indicador rotulo="Expirados" valor={r.porStatus.expirado} />
+            <Indicador rotulo="Taxa de utilização" valor={formatarPercentual(r.taxaUtilizacao)} destaque />
+            <Indicador rotulo="Clientes contemplados" valor={r.clientesContemplados} />
+            <Indicador rotulo="Desconto total" valor={formatCurrency(r.descontoTotal)} destaque />
+          </dl>
+
+          <div>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">Top campanhas</h3>
+            {r.topCampanhas.length === 0 ? (
+              <p className="text-sm text-slate-400">Sem campanhas com vouchers no período.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                {r.topCampanhas.map((c) => (
+                  <li key={c.campanhaId}>
+                    <Link to={`/campanhas/${c.campanhaId}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-blue-50/30">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">{c.nome}</p>
+                        <p className="text-xs text-slate-400">
+                          {c.gerados} gerados · {c.utilizados} utilizados · {formatarPercentual(c.taxaUtilizacao)}
+                        </p>
+                      </div>
+                      <span className="flex-shrink-0 text-sm font-medium text-slate-700">{formatCurrency(c.descontoTotal)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
 
 export default function DashboardPage() {
-  const { campanhas, vouchers, solicitacoes } = useAppContext()
+  const { can } = usePermissao()
+  const verCampanhas = can(PERMISSOES.campanhasVer)
+  const verSolicitacoes = verCampanhas || can(PERMISSOES.campanhasAprovar)
 
-  const campanhasAtivas = campanhas.filter(c => c.status === 'ativa').length
-  const totalVouchers = campanhas.reduce((acc, c) => acc + c.vouchersTotal, 0)
-  const vouchersUsados = campanhas.reduce((acc, c) => acc + c.vouchersUsados, 0)
-  const velocidadeResgate = totalVouchers > 0 ? Math.round((vouchersUsados / totalVouchers) * 100) : 0
-
-  const vouchersRecentes = vouchers.slice(0, 5)
+  const total = useQuery({
+    queryKey: ['campanhas', 'dash', 'total'],
+    queryFn: () => listarCampanhas({ pageSize: 1 }),
+    enabled: verCampanhas,
+  })
+  const ativas = useQuery({
+    queryKey: ['campanhas', 'dash', 'ativas'],
+    queryFn: () => listarCampanhas({ pageSize: 1, situacao: 'Ativa' }),
+    enabled: verCampanhas,
+  })
+  const agendadas = useQuery({
+    queryKey: ['campanhas', 'dash', 'agendadas'],
+    queryFn: () => listarCampanhas({ pageSize: 1, situacao: 'Agendada' }),
+    enabled: verCampanhas,
+  })
+  const recentes = useQuery({
+    queryKey: ['campanhas', 'dash', 'recentes'],
+    queryFn: () => listarCampanhas({ pageSize: 5 }),
+    enabled: verCampanhas,
+  })
+  const pendentes = useQuery({
+    queryKey: ['solicitacoes', 'dash', 'pendentes'],
+    queryFn: () => listarSolicitacoes(STATUS_AGUARDANDO, 1, 5),
+    enabled: verSolicitacoes,
+  })
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-[#0F172A]">Dashboard</h2>
-        <p className="mt-1 text-[#475569]">Gerencie campanhas de vouchers, configure regras de utilização e acompanhe o processo de aprovação.</p>
+      <PageHeader
+        title="Painel"
+        description="Acompanhe as campanhas de vouchers e o andamento das aprovações."
+      />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {verCampanhas && (
+          <>
+            <Metrica
+              titulo="Campanhas ativas"
+              valor={ativas.data?.total}
+              detalhe={`${total.data?.total ?? 0} no total`}
+              icon={Megaphone}
+              to="/campanhas"
+              carregando={ativas.isLoading}
+            />
+            <Metrica
+              titulo="Campanhas agendadas"
+              valor={agendadas.data?.total}
+              detalhe="Aprovadas, ainda não iniciadas"
+              icon={CalendarClock}
+              to="/campanhas"
+              carregando={agendadas.isLoading}
+            />
+          </>
+        )}
+        {verSolicitacoes && (
+          <Metrica
+            titulo="Aprovações pendentes"
+            valor={pendentes.data?.total}
+            detalhe="Na fila de análise"
+            icon={ClipboardCheck}
+            to="/aprovacao"
+            carregando={pendentes.isLoading}
+          />
+        )}
+        {verCampanhas && (
+          <Metrica
+            titulo="Total de campanhas"
+            valor={total.data?.total}
+            detalhe="Todas as situações"
+            icon={Activity}
+            carregando={total.isLoading}
+          />
+        )}
       </div>
 
-      {/* Cards de Métricas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#475569]">Campanhas Ativas</p>
-              <p className="text-3xl font-bold text-[#0F172A] mt-2">{campanhasAtivas}</p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="h-3 w-3" />
-                {campanhas.length} total
-              </p>
-            </div>
-            <div className="h-12 w-12 bg-[#CBE1FF] rounded-full flex items-center justify-center">
-              <Ticket className="h-6 w-6 text-[#155DFC]" />
-            </div>
-          </div>
-        </div>
+      {verCampanhas && <DesempenhoVouchers />}
 
-        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#475569]">Vouchers Emitidos</p>
-              <p className="text-3xl font-bold text-[#0F172A] mt-2">{totalVouchers.toLocaleString()}</p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="h-3 w-3" />
-                {vouchersUsados.toLocaleString()} usados
-              </p>
-            </div>
-            <div className="h-12 w-12 bg-[#CBE1FF] rounded-full flex items-center justify-center">
-              <Activity className="h-6 w-6 text-[#155DFC]" />
-            </div>
-          </div>
-        </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {verCampanhas && (
+          <Card flush title="Campanhas recentes" subtitle="As 5 últimas criadas">
+            {recentes.isLoading ? (
+              <LoadingState />
+            ) : recentes.isError ? (
+              <ErrorState message={getErrorMessage(recentes.error)} />
+            ) : (recentes.data?.items ?? []).length === 0 ? (
+              <EmptyState icon={Megaphone} title="Nenhuma campanha cadastrada" />
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {recentes.data!.items.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      to={`/campanhas/${c.id}`}
+                      className="flex items-center justify-between gap-3 px-6 py-3 hover:bg-blue-50/30"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">{c.nome}</p>
+                        <p className="text-xs text-slate-400">
+                          {formatDateOnly(c.dataInicio)} a {formatDateOnly(c.dataFim)}
+                        </p>
+                      </div>
+                      <div className="flex flex-shrink-0 gap-2">
+                        <StatusBadge tom={tomStatusCampanha(c.status)}>{c.status}</StatusBadge>
+                        <StatusBadge tom={tomSituacaoCampanha(c.situacao)}>{c.situacao}</StatusBadge>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
 
-        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#475569]">Velocidade de Resgate</p>
-              <p className="text-3xl font-bold text-[#0F172A] mt-2">{velocidadeResgate}%</p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="h-3 w-3" />
-                {vouchersUsados}/{totalVouchers}
-              </p>
-            </div>
-            <div className="h-12 w-12 bg-[#CBE1FF] rounded-full flex items-center justify-center">
-              <TrendingUp className="h-6 w-6 text-[#155DFC]" />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-[#475569]">Aprovações Pendentes</p>
-              <p className="text-3xl font-bold text-[#0F172A] mt-2">{solicitacoes.length}</p>
-              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="h-3 w-3" />
-                Na fila
-              </p>
-            </div>
-            <div className="h-12 w-12 bg-[#CBE1FF] rounded-full flex items-center justify-center">
-              <Users className="h-6 w-6 text-[#155DFC]" />
-            </div>
-          </div>
-        </div>
+        {verSolicitacoes && (
+          <Card flush title="Aguardando análise" subtitle="Solicitações mais recentes">
+            {pendentes.isLoading ? (
+              <LoadingState />
+            ) : pendentes.isError ? (
+              <ErrorState message={getErrorMessage(pendentes.error)} />
+            ) : (pendentes.data?.items ?? []).length === 0 ? (
+              <EmptyState icon={ClipboardCheck} title="Nenhuma solicitação pendente" />
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {pendentes.data!.items.map((s) => (
+                  <li key={s.id}>
+                    <Link
+                      to={`/aprovacao/${s.id}`}
+                      className="flex items-center justify-between gap-3 px-6 py-3 hover:bg-blue-50/30"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">{s.nome}</p>
+                        <p className="text-xs text-slate-400">
+                          {s.administrador.nome} · {formatDateTime(s.dataSolicitacao)}
+                        </p>
+                      </div>
+                      <span className="flex-shrink-0 text-xs font-medium text-blue-600">Analisar</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
       </div>
 
-      {/* Gráfico de Vouchers por Campanha */}
-      <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-        <h3 className="text-lg font-semibold text-[#0F172A] mb-4">Vouchers por Campanha</h3>
-        <div className="h-64 flex items-end justify-between gap-4 px-4">
-          {campanhas.slice(0, 7).map((campanha, index) => {
-            const maxValue = Math.max(...campanhas.map(c => c.vouchersTotal))
-            const percentage = (campanha.vouchersTotal / maxValue) * 100
-            return (
-              <div key={index} className="flex flex-col items-center gap-2 flex-1">
-                <div
-                  className="w-full bg-[#155DFC] rounded-t-md transition-all hover:bg-[#0F4BD8]"
-                  style={{ height: `${percentage}%` }}
-                  title={`${campanha.nome}: ${campanha.vouchersUsados}/${campanha.vouchersTotal}`}
-                />
-                <span className="text-xs text-[#475569] truncate w-full text-center">{campanha.nome.split(' ').slice(0, 2).join(' ')}</span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Lista de Vouchers Recentes */}
-      <div className="bg-white rounded-lg shadow-sm p-6 border border-gray-200">
-        <h3 className="text-lg font-semibold text-[#0F172A] mb-4">Vouchers Resgatados Recentemente</h3>
-        <div className="space-y-4">
-          {vouchersRecentes.map((voucher) => (
-            <div key={voucher.id} className="flex items-center justify-between py-3 border-b border-gray-100 last:border-0">
-              <div className="flex items-center gap-4">
-                <div className="h-10 w-10 bg-[#CBE1FF] rounded-full flex items-center justify-center">
-                  <Ticket className="h-5 w-5 text-[#155DFC]" />
-                </div>
-                <div>
-                  <p className="font-medium text-[#0F172A]">{voucher.codigo}</p>
-                  <p className="text-sm text-[#475569]">{voucher.usuario} - {voucher.campanha}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-[#475569]">{voucher.data}</p>
-                <span className="inline-block px-2 py-1 text-xs font-medium bg-green-100 text-green-700 rounded-full">
-                  {voucher.status}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {!verCampanhas && !verSolicitacoes && (
+        <Card>
+          <EmptyState
+            icon={Megaphone}
+            title="Bem-vindo"
+            description="Use o menu lateral para acessar as áreas liberadas para o seu perfil."
+          />
+        </Card>
+      )}
     </div>
   )
 }

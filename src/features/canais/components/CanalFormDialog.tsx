@@ -2,9 +2,17 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Modal } from '@/components/common/Modal'
-import { FieldError, FieldLabel, inputClass } from '@/components/common/form'
+import {
+  btnPrimary,
+  btnSecondary,
+  FieldError,
+  FieldLabel,
+  inputClass,
+  selectClass,
+} from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
+import { STATUS_CADASTRO_OPCOES } from '@/lib/status'
 import { useAtualizarCanal, useCriarCanal } from '@/hooks/useCadastros'
 import { canalFormSchema, type Canal, type CanalFormValues } from '../types'
 
@@ -14,7 +22,7 @@ interface CanalFormDialogProps {
   canal?: Canal | null
 }
 
-const VALORES_VAZIOS: CanalFormValues = { nome: '', status: '' }
+const VALORES_VAZIOS: CanalFormValues = { nome: '', status: 'Ativo' }
 
 export function CanalFormDialog({ open, onClose, canal }: CanalFormDialogProps) {
   const { showToast } = useToast()
@@ -49,38 +57,41 @@ export function CanalFormDialog({ open, onClose, canal }: CanalFormDialogProps) 
     }
   }
 
+  const opcoesStatus: string[] = [...STATUS_CADASTRO_OPCOES]
+  if (canal?.status && !opcoesStatus.includes(canal.status)) opcoesStatus.push(canal.status)
+
   return (
     <Modal open={open} onClose={onClose} title={emEdicao ? 'Editar canal' : 'Novo canal'}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div>
-          <FieldLabel>Nome do canal</FieldLabel>
-          <input className={inputClass} placeholder="Ex: E-commerce" {...register('nome')} />
+          <FieldLabel htmlFor="canal-nome">Nome do canal</FieldLabel>
+          <input
+            id="canal-nome"
+            className={inputClass}
+            placeholder="Ex: E-commerce"
+            maxLength={200}
+            {...register('nome')}
+          />
           <FieldError message={errors.nome?.message} />
         </div>
 
         <div>
-          <FieldLabel>Status</FieldLabel>
-          <input
-            className={inputClass}
-            placeholder="Ex: Ativo"
-            {...register('status')}
-          />
+          <FieldLabel htmlFor="canal-status">Status</FieldLabel>
+          <select id="canal-status" className={selectClass} {...register('status')}>
+            {opcoesStatus.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
           <FieldError message={errors.status?.message} />
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
+          <button type="button" onClick={onClose} className={btnSecondary}>
             Cancelar
           </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={isSubmitting} className={btnPrimary}>
             {isSubmitting ? 'Salvando…' : 'Salvar'}
           </button>
         </div>

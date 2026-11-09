@@ -1,185 +1,74 @@
-import { useState } from 'react'
-import { User, Camera, Save, ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { ESTADOS_BRASIL } from '@/lib/constants'
+import { ArrowLeft } from 'lucide-react'
+import { Card, InfoGrid } from '@/components/common/Card'
+import { PageHeader } from '@/components/common/PageHeader'
+import { StatusBadge } from '@/components/common/StatusBadge'
+import { useAuthContext } from '@/context/AuthContext'
+import { permissoesDe } from '@/features/auth/perfis'
+import { iniciais } from '@/components/layout/navegacao'
 
+const PAPEL_ROTULO = { admin: 'Administrador', gestor: 'Gestor', cliente: 'Cliente' } as const
+
+// Perfil somente leitura: a API ainda não oferece edição dos próprios dados nem troca de senha
+// pelo próprio usuário (a redefinição é feita por quem gerencia usuários).
 export default function PerfilPage() {
   const navigate = useNavigate()
-  const [formData, setFormData] = useState({
-    nome: 'Bruna',
-    sobrenome: 'Costa',
-    genero: 'Feminino',
-    estado: 'SP',
-    email: 'bruna.costa@empresa.com',
-    contato: '(11) 98765-4321',
-    foto: null as File | null
-  })
-  const [previewFoto, setPreviewFoto] = useState<string | null>(null)
+  const { usuario } = useAuthContext()
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
-  }
+  if (!usuario) return null
 
-  const handleFotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      setFormData(prev => ({ ...prev, foto: file }))
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        setPreviewFoto(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-    }
-  }
-
-  const handleSave = () => {
-    console.log('Dados salvos:', formData)
-    alert('Perfil atualizado com sucesso!')
-  }
+  const permissoes = permissoesDe(usuario)
+  const papel = usuario.papel ? PAPEL_ROTULO[usuario.papel] : usuario.perfil
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center gap-2 text-[#475569] hover:text-[#155DFC] mb-6 transition-colors"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Voltar
-      </button>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="mb-3 inline-flex items-center gap-2 text-sm text-slate-500 transition-colors hover:text-slate-800"
+        >
+          <ArrowLeft size={14} aria-hidden="true" />
+          Voltar
+        </button>
+        <PageHeader title="Meu perfil" description="Seus dados de acesso ao sistema." />
+      </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
-        <h1 className="text-2xl font-bold text-[#0F172A] mb-8">Perfil do Usuário</h1>
-
-        <div className="flex flex-col md:flex-row gap-8">
-          {/* Foto de Perfil */}
-          <div className="flex flex-col items-center">
-            <div className="relative">
-              <div className="h-32 w-32 rounded-full bg-[#CBE1FF] flex items-center justify-center overflow-hidden border-4 border-[#155DFC]">
-                {previewFoto ? (
-                  <img src={previewFoto} alt="Foto de perfil" className="h-full w-full object-cover" />
-                ) : (
-                  <User className="h-16 w-16 text-[#155DFC]" />
-                )}
-              </div>
-              <label
-                htmlFor="foto"
-                className="absolute bottom-0 right-0 h-8 w-8 bg-[#155DFC] rounded-full flex items-center justify-center cursor-pointer hover:bg-[#0F4BD8] transition-colors"
-              >
-                <Camera className="h-4 w-4 text-white" />
-              </label>
-              <input
-                type="file"
-                id="foto"
-                accept="image/*"
-                onChange={handleFotoChange}
-                className="hidden"
-              />
-            </div>
-            <p className="text-sm text-[#475569] mt-4">Clique para alterar a foto</p>
-          </div>
-
-          {/* Formulário */}
-          <div className="flex-1 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
-                  Nome
-                </label>
-                <input
-                  type="text"
-                  name="nome"
-                  value={formData.nome}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
-                  Sobrenome
-                </label>
-                <input
-                  type="text"
-                  name="sobrenome"
-                  value={formData.sobrenome}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
-                  Gênero
-                </label>
-                <select
-                  name="genero"
-                  value={formData.genero}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
-                >
-                  <option value="Feminino">Feminino</option>
-                  <option value="Masculino">Masculino</option>
-                  <option value="Outro">Outro</option>
-                  <option value="Prefiro não dizer">Prefiro não dizer</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-[#475569] mb-2">
-                  Estado
-                </label>
-                <select
-                  name="estado"
-                  value={formData.estado}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
-                >
-                  {ESTADOS_BRASIL.map(estado => (
-                    <option key={estado} value={estado}>{estado}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-[#475569] mb-2">
-                E-mail
-              </label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-[#475569] mb-2">
-                Contato
-              </label>
-              <input
-                type="tel"
-                name="contato"
-                value={formData.contato}
-                onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#155DFC] focus:border-transparent text-[#0F172A]"
-              />
-            </div>
-
-            <div className="flex justify-end pt-4">
-              <button
-                onClick={handleSave}
-                className="flex items-center gap-2 bg-[#155DFC] text-white px-6 py-2 rounded-md hover:bg-[#0F4BD8] transition-colors font-medium"
-              >
-                <Save className="h-4 w-4" />
-                Salvar Alterações
-              </button>
-            </div>
+      <Card flush>
+        <div className="flex items-center gap-4 border-b border-slate-100 px-6 py-5">
+          <span
+            aria-hidden="true"
+            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#155DFC] text-lg font-semibold text-white"
+          >
+            {iniciais(usuario.nome)}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold text-slate-900">{usuario.nome}</p>
+            <p className="truncate text-sm text-slate-500">{usuario.email}</p>
           </div>
         </div>
-      </div>
+        <InfoGrid
+          items={[
+            { label: 'Perfil', value: papel },
+            { label: 'Perfil de acesso', value: usuario.perfilAcesso ?? '—' },
+            { label: 'Permissões', value: `${permissoes.length} concedida(s)` },
+          ]}
+        />
+      </Card>
+
+      <Card title="Permissões concedidas" subtitle="O que o seu perfil pode fazer no sistema.">
+        {permissoes.length === 0 ? (
+          <p className="text-sm text-slate-400">Nenhuma permissão específica.</p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {permissoes.map((p) => (
+              <li key={p}>
+                <StatusBadge tom="info">{p}</StatusBadge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Ticket, BarChart3, Users, ShieldCheck } from 'lucide-react'
 import { useAuthContext } from '@/context/AuthContext'
 import { getErrorMessage } from '@/lib/api-error'
+import { papelDe, rotaInicial } from '../perfis'
 import { loginSchema, type LoginFormValues } from '../types'
 
 const BENEFICIOS = [
@@ -39,8 +40,8 @@ export default function LoginPage() {
   const onSubmit = async (dados: LoginFormValues) => {
     setErro(null)
     try {
-      await login(dados)
-      navigate('/', { replace: true })
+      const usuario = await login(dados)
+      navigate(rotaInicial(papelDe(usuario)), { replace: true })
     } catch (error) {
       setErro(getErrorMessage(error, 'E-mail ou senha inválidos.'))
     }

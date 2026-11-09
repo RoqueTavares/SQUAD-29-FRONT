@@ -8,7 +8,7 @@ export interface Canal {
 }
 
 export const canalFormSchema = z.object({
-  nome: z.string().min(1, 'Informe o nome do canal'),
+  nome: z.string().trim().min(1, 'Informe o nome do canal').max(200, 'Máximo de 200 caracteres'),
   status: z.string().min(1, 'Informe o status do canal'),
 })
 

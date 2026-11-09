@@ -19,5 +19,11 @@ export interface Usuario {
    * enquanto não vier, ver `papelDe` em features/auth/perfis.ts.
    */
   papel?: PapelUsuario
+  /** Permissões efetivas (catálogo `recurso.acao`) devolvidas pela API em /auth/login e /auth/me. */
+  permissoes?: string[]
+  /** Nome do perfil de acesso personalizado, quando houver. */
+  perfilAcesso?: string
   grupo_id?: string
+  /** Cliente vinculado (somente usuários do portal do cliente). */
+  clienteId?: string
 }
