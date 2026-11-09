@@ -5,7 +5,7 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --foreground: 222.2 47.4% 11.2%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --border: 214.3 31.8% 91.4%;
@@ -15,7 +15,7 @@
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215 20.2% 65.1%;
     --accent: 210 40% 96.1%;
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
@@ -24,18 +24,19 @@
     --radius: 0.5rem;
     /* Figma colors */
     --figma-bg: #CBE1FF;
-    --figma-sidebar-active: #155DFC;
-    --figma-text: #475569;
+    --figma-sidebar-active: #2563EB;
+    --figma-text: #0F172A;
+    --figma-description: #94A3B8;
     --figma-user-name: #0F172A;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
+    --background: 222.2 47.4% 7.2%;
     --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
+    --card: 222.2 47.4% 10%;
     --card-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
+    --border: 217.2 25% 24%;
+    --input: 217.2 25% 24%;
     --primary: 217.2 91.2% 59.8%;
     --primary-foreground: 222.2 47.4% 11.2%;
     --secondary: 217.2 32.6% 17.5%;
@@ -57,4 +58,126 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #0f172a;
+}
+
+html.dark :is(
+  [class~='bg-white'],
+  [class~='bg-slate-50'],
+  [class~='bg-slate-100'],
+  [class~='bg-gray-50'],
+  [class~='bg-gray-100'],
+  [class*='bg-[#CBE1FF]'],
+  [class*='bg-[#F8FAFF]'],
+  [class*='bg-[#EEF4FF]']
+) {
+  background-color: #1e293b;
+}
+
+html.dark [class*='bg-white/80'] {
+  background-color: rgb(15 23 42 / 0.9);
+}
+
+html.dark :is(
+  [class~='text-slate-900'],
+  [class~='text-slate-800'],
+  [class~='text-slate-700'],
+  [class~='text-gray-900'],
+  [class~='text-gray-800'],
+  [class~='text-gray-700'],
+  [class~='text-gray-500'],
+  [class~='text-slate-500'],
+  [class*='text-[#0F172A]']
+) {
+  color: #e2e8f0;
+}
+
+html.dark :is(
+  [class~='border-slate-100'],
+  [class~='border-slate-200'],
+  [class~='border-gray-100'],
+  [class~='border-gray-200'],
+  [class~='border-blue-100']
+) {
+  border-color: #334155;
+}
+
+html.dark :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  border-color: #475569;
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+html.dark :is(
+  [class*='hover:bg-slate-50']:hover,
+  [class*='hover:bg-slate-100']:hover,
+  [class*='hover:bg-[#EEF4FF]']:hover
+) {
+  background-color: #334155;
+}
+
+html.dark [class*='hover:bg-red-50']:hover,
+html.dark [class~='bg-red-50'] {
+  background-color: #450a0a;
+}
+
+html.dark [class*='hover:text-red-600']:hover,
+html.dark [class~='text-red-700'] {
+  color: #fca5a5;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #94a3b8;
+}
+
+/* Tema escuro: cores de apoio usadas por badges, cards e alertas das telas. */
+html.dark :is(
+  [class~='bg-blue-50'],
+  [class~='bg-emerald-50'],
+  [class~='bg-amber-50'],
+  [class~='bg-violet-50'],
+  [class~='bg-green-50'],
+  [class~='bg-yellow-50']
+) {
+  background-color: rgb(30 41 59 / 0.9);
+}
+
+html.dark :is([class~='text-slate-600'], [class~='text-gray-600']) {
+  color: #cbd5e1;
+}
+
+html.dark [class~='text-emerald-700'],
+html.dark [class~='text-emerald-600'] {
+  color: #6ee7b7;
+}
+
+html.dark [class~='text-blue-700'],
+html.dark [class~='text-blue-600'] {
+  color: #93c5fd;
+}
+
+html.dark [class~='text-amber-700'],
+html.dark [class~='text-amber-800'],
+html.dark [class~='text-amber-600'] {
+  color: #fcd34d;
+}
+
+html.dark :is([class~='border-slate-300'], [class~='border-emerald-200'], [class~='border-blue-200'], [class~='border-amber-200']) {
+  border-color: #475569;
+}
+
+html.dark [class~='bg-slate-200'] {
+  background-color: #334155;
+}
+
+html.dark [class*='divide-slate-100'] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #334155;
 }

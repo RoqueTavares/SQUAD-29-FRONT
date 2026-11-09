@@ -9,6 +9,7 @@ import {
   Radio,
   Gift,
   ShieldCheck,
+  History,
   type LucideIcon,
 } from 'lucide-react'
 import type { PapelUsuario, Usuario } from '@/types'
@@ -72,6 +73,13 @@ export const MENU_INTERNO: SecaoMenu[] = [
         icon: ShoppingCart,
         papeis: ['admin', 'gestor'],
         permissao: PERMISSOES.vendasRegistrar,
+      },
+      {
+        to: '/historico-operacoes',
+        label: 'Histórico de operações',
+        icon: History,
+        papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.logsVer,
       },
     ],
   },

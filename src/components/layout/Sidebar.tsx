@@ -13,7 +13,7 @@ interface SidebarProps {
 function linkClassName(isActive: boolean) {
   return cn(
     'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-    isActive ? 'bg-[#155DFC] text-white shadow-sm' : 'text-[#475569] hover:bg-[#EEF4FF] hover:text-[#155DFC]'
+    isActive ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#94A3B8] hover:bg-[#EEF4FF] hover:text-[#2563EB]'
   )
 }
 
@@ -46,18 +46,18 @@ export default function Sidebar({ aberta, onFechar }: SidebarProps) {
       >
         <div className="mb-6 flex items-center justify-between px-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#155DFC]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2563EB]">
               <Ticket className="h-5 w-5 text-white" />
             </div>
             <div className="leading-tight">
               <p className="text-sm font-bold text-[#0F172A]">VouchEngine</p>
-              <p className="text-[11px] text-[#64748B]">Terminal de Campanhas</p>
+              <p className="text-[11px] text-[#94A3B8]">Terminal de Campanhas</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-md p-1 text-[#475569] hover:bg-slate-100 lg:hidden"
+            className="rounded-md p-1 text-[#94A3B8] hover:bg-slate-100 lg:hidden"
             aria-label="Fechar menu"
           >
             <X className="h-5 w-5" />
@@ -88,7 +88,7 @@ export default function Sidebar({ aberta, onFechar }: SidebarProps) {
                         <span
                           className={cn(
                             'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                            isActive ? 'bg-white/20 text-white' : 'bg-[#EEF4FF] text-[#155DFC]'
+                            isActive ? 'bg-white/20 text-white' : 'bg-[#EEF4FF] text-[#2563EB]'
                           )}
                         >
                           {contadores[contador]}
@@ -109,18 +109,18 @@ export default function Sidebar({ aberta, onFechar }: SidebarProps) {
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1 hover:bg-[#EEF4FF]"
             title="Meu perfil"
           >
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#CBE1FF] text-xs font-semibold text-[#155DFC]">
+            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#CBE1FF] text-xs font-semibold text-[#2563EB]">
               {iniciais(usuario.nome)}
             </div>
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-sm font-medium text-[#0F172A]">{usuario.nome}</span>
-              <span className="truncate text-xs text-[#475569]">{usuario.perfil}</span>
+              <span className="truncate text-xs text-[#94A3B8]">{usuario.perfil}</span>
             </div>
           </NavLink>
           <button
             type="button"
             onClick={logout}
-            className="rounded-md p-2 text-[#475569] transition-colors hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-2 text-[#94A3B8] transition-colors hover:bg-red-50 hover:text-red-600"
             aria-label="Sair"
             title="Sair"
           >

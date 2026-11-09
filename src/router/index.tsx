@@ -17,6 +17,8 @@ import LojasPage from '@/features/lojas/pages/LojasPage'
 import GruposLojasPage from '@/features/grupos-lojas/pages/GruposLojasPage'
 import CanaisPage from '@/features/canais/pages/CanaisPage'
 import TiposBeneficioPage from '@/features/tipos-beneficio/pages/TiposBeneficioPage'
+import DesempenhoCampanhaPage from '@/features/campanhas/pages/DesempenhoCampanhaPage'
+import HistoricoOperacoesPage from '@/features/operacoes/pages/HistoricoOperacoesPage'
 import UsuariosPage from '@/features/usuarios/pages/UsuariosPage'
 import { PERMISSOES } from '@/features/auth/perfis'
 import { exigirAutenticacao, exigirPapel, exigirPermissao, exigirVisitante } from './guards'
@@ -71,6 +73,18 @@ export const router = createBrowserRouter([
             loader: exigirPermissao(PERMISSOES.campanhasVer),
             element: <DetalhesCampanhaPage />,
             handle: trilha(CAMPANHAS, { label: 'Detalhes' }),
+          },
+          {
+            path: 'campanhas/:id/desempenho',
+            loader: exigirPermissao(PERMISSOES.campanhasVer),
+            element: <DesempenhoCampanhaPage />,
+            handle: trilha(CAMPANHAS, { label: 'Desempenho' }),
+          },
+          {
+            path: 'historico-operacoes',
+            loader: exigirPermissao(PERMISSOES.logsVer),
+            element: <HistoricoOperacoesPage />,
+            handle: trilha({ label: 'Histórico de operações' }),
           },
           {
             path: 'aprovacao',

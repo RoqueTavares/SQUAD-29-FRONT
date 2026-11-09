@@ -219,7 +219,15 @@ export default function CampanhaDetalhes() {
       )}
 
       {ehAdmin && (
-        <Card title="Desempenho dos vouchers" subtitle="Considera todos os vouchers gerados por esta campanha.">
+        <Card
+          title="Desempenho dos vouchers"
+          subtitle="Considera todos os vouchers gerados por esta campanha."
+          action={
+            <Link to={`/campanhas/${id}/desempenho`} className="text-xs font-semibold text-blue-600 hover:text-blue-700">
+              Ver desempenho completo
+            </Link>
+          }
+        >
           {desempenhoQuery.isLoading ? (
             <LoadingState message="Carregando desempenho…" />
           ) : desempenhoQuery.isError ? (

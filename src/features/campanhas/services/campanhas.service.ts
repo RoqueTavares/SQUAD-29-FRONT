@@ -14,6 +14,8 @@ import type {
   SalvarRestricaoDto,
 } from '../types'
 
+import { endpointDesempenhoCampanha, validarDesempenhoCampanha } from './desempenho'
+
 const BASE = '/api/v1/campanhas'
 
 export interface FiltroCampanhas {
@@ -104,8 +106,8 @@ export function extrairPendenciasDoErro(err: unknown): Pendencia[] {
 }
 
 export async function obterDesempenho(id: string): Promise<DesempenhoCampanha> {
-  const res = await api.get<DesempenhoCampanha>(`${BASE}/${id}/desempenho`)
-  return res.data
+  const res = await api.get<unknown>(endpointDesempenhoCampanha(id))
+  return validarDesempenhoCampanha(res.data)
 }
 
 /** `de`/`ate` no formato yyyy-mm-dd (opcionais). */

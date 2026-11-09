@@ -1,3 +1,4 @@
+import ThemeToggle from '@/components/common/ThemeToggle'
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from 'lucide-react'
@@ -44,6 +45,7 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
           })}
         </ol>
       </nav>
+      <ThemeToggle />
     </header>
   )
 }
