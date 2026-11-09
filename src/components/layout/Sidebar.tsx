@@ -3,8 +3,7 @@ import { LogOut, Ticket, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuthContext } from '@/context/AuthContext'
 import { useAppContext } from '@/context/AppContext'
-import { papelDe } from '@/features/auth/perfis'
-import { iniciais, menuDoPapel, type ContadorMenu } from './navegacao'
+import { iniciais, menuDoUsuario, type ContadorMenu } from './navegacao'
 
 interface SidebarProps {
   aberta: boolean
@@ -66,7 +65,7 @@ export default function Sidebar({ aberta, onFechar }: SidebarProps) {
         </div>
 
         <nav className="flex flex-1 flex-col gap-5 overflow-y-auto" aria-label="Menu principal">
-          {menuDoPapel(papelDe(usuario)).map((secao, i) => (
+          {menuDoUsuario(usuario).map((secao, i) => (
             <div key={secao.titulo ?? i} className="flex flex-col gap-1">
               {secao.titulo && (
                 <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">

@@ -16,7 +16,9 @@ import LoginPage from '@/features/auth/pages/LoginPage'
 import LojasPage from '@/features/lojas/pages/LojasPage'
 import CanaisPage from '@/features/canais/pages/CanaisPage'
 import TiposBeneficioPage from '@/features/tipos-beneficio/pages/TiposBeneficioPage'
-import { exigirAutenticacao, exigirPapel, exigirVisitante } from './guards'
+import UsuariosPage from '@/features/usuarios/pages/UsuariosPage'
+import { PERMISSOES } from '@/features/auth/perfis'
+import { exigirAutenticacao, exigirPapel, exigirPermissao, exigirVisitante } from './guards'
 import type { Breadcrumb } from './breadcrumb'
 
 // `handle.breadcrumb` alimenta o caminho exibido no topo do layout interno (Header).
@@ -24,6 +26,7 @@ const trilha = (...itens: Breadcrumb[]) => ({ breadcrumb: itens })
 const CAMPANHAS: Breadcrumb = { label: 'Campanhas', to: '/campanhas' }
 const APROVACAO: Breadcrumb = { label: 'Fila de Aprovação', to: '/aprovacao' }
 const CADASTROS: Breadcrumb = { label: 'Cadastros' }
+const CONFIGURACOES: Breadcrumb = { label: 'Configurações' }
 
 export const router = createBrowserRouter([
   {
@@ -50,43 +53,71 @@ export const router = createBrowserRouter([
             element: <DashboardPage />,
             handle: trilha(CAMPANHAS, { label: 'Console de Visão Geral' }),
           },
-          { path: 'campanhas', element: <CampanhasPage />, handle: trilha(CAMPANHAS) },
+          {
+            path: 'campanhas',
+            element: <CampanhasPage />,
+            loader: exigirPermissao(PERMISSOES.campanhasVer),
+            handle: trilha(CAMPANHAS),
+          },
           {
             path: 'campanhas/nova',
+            loader: exigirPermissao(PERMISSOES.campanhasCriar),
             element: <NovaCampanhaPage />,
             handle: trilha(CAMPANHAS, { label: 'Nova Campanha' }),
           },
           {
             path: 'campanhas/:id',
+            loader: exigirPermissao(PERMISSOES.campanhasVer),
             element: <DetalhesCampanhaPage />,
             handle: trilha(CAMPANHAS, { label: 'Detalhes' }),
           },
-          { path: 'aprovacao', element: <AprovacaoPage />, handle: trilha(APROVACAO) },
+          {
+            path: 'aprovacao',
+            element: <AprovacaoPage />,
+            loader: exigirPermissao(PERMISSOES.campanhasAprovar),
+            handle: trilha(APROVACAO),
+          },
           {
             path: 'aprovacao/:id',
+            loader: exigirPermissao(PERMISSOES.campanhasAprovar),
             element: <DetalheSolicitacaoPage />,
             handle: trilha(APROVACAO, { label: 'Solicitação' }),
           },
-          { path: 'vouchers', element: <VouchersPage />, handle: trilha({ label: 'Vouchers' }) },
+          {
+            path: 'vouchers',
+            element: <VouchersPage />,
+            loader: exigirPermissao(PERMISSOES.vouchersVer),
+            handle: trilha({ label: 'Vouchers' }),
+          },
           {
             path: 'vendas/nova',
+            loader: exigirPermissao(PERMISSOES.vendasRegistrar),
             element: <NovaTransacaoPage />,
             handle: trilha({ label: 'Nova Venda' }),
           },
           {
             path: 'lojas',
+            loader: exigirPermissao(PERMISSOES.lojasGerenciar),
             element: <LojasPage />,
             handle: trilha(CADASTROS, { label: 'Lojas' }),
           },
           {
             path: 'canais',
+            loader: exigirPermissao(PERMISSOES.canaisGerenciar),
             element: <CanaisPage />,
             handle: trilha(CADASTROS, { label: 'Canais' }),
           },
           {
             path: 'tipos-beneficio',
+            loader: exigirPermissao(PERMISSOES.tiposGerenciar),
             element: <TiposBeneficioPage />,
             handle: trilha(CADASTROS, { label: 'Tipos de Benefício' }),
+          },
+          {
+            path: 'configuracoes/usuarios',
+            element: <UsuariosPage />,
+            loader: exigirPermissao(PERMISSOES.usuariosGerenciar),
+            handle: trilha(CONFIGURACOES, { label: 'Usuários e Permissões' }),
           },
           { path: 'perfil', element: <PerfilPage />, handle: trilha({ label: 'Meu Perfil' }) },
         ],

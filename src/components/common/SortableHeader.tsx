@@ -23,6 +23,8 @@ export function SortableHeader<K extends string>({
 
   return (
     <th
+      scope="col"
+      aria-sort={isActive ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}
       className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 ${
         align === 'right' ? 'text-right' : 'text-left'
       }`}

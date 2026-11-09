@@ -1,7 +1,7 @@
 import { redirect, type LoaderFunctionArgs } from 'react-router-dom'
 import type { PapelUsuario } from '@/types'
 import { obterUsuario } from '@/lib/sessao'
-import { papelDe, rotaInicial } from '@/features/auth/perfis'
+import { papelDe, rotaInicial, temPermissao } from '@/features/auth/perfis'
 
 /**
  * Loader de rota protegida. Sem sessão → /login. Com sessão mas sem o perfil exigido →
@@ -19,6 +19,23 @@ export function exigirPapel(...papeis: PapelUsuario[]) {
     if (papeis.length > 0 && !papeis.includes(papel)) {
       const { pathname } = new URL(request.url)
       throw redirect(pathname === '/' ? rotaInicial(papel) : '/acesso-negado')
+    }
+
+    return null
+  }
+}
+
+/** Rota que exige uma permissão específica; sem ela vai para /acesso-negado (a API também barra). */
+export function exigirPermissao(permissao: string) {
+  return () => {
+    const usuario = obterUsuario()
+
+    if (!usuario) {
+      throw redirect('/login')
+    }
+
+    if (!temPermissao(usuario, permissao)) {
+      throw redirect('/acesso-negado')
     }
 
     return null

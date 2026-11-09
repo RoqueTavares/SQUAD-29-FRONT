@@ -2,11 +2,24 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Modal } from '@/components/common/Modal'
-import { FieldError, FieldLabel, inputClass, textareaClass } from '@/components/common/form'
+import {
+  btnPrimary,
+  btnSecondary,
+  FieldError,
+  FieldLabel,
+  inputClass,
+  selectClass,
+  textareaClass,
+} from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
 import { useAtualizarTipoBeneficio, useCriarTipoBeneficio } from '@/hooks/useCadastros'
-import { tipoBeneficioFormSchema, type TipoBeneficio, type TipoBeneficioFormValues } from '../types'
+import {
+  tipoBeneficioFormSchema,
+  UNIDADES_VALOR,
+  type TipoBeneficio,
+  type TipoBeneficioFormValues,
+} from '../types'
 
 interface TipoBeneficioFormDialogProps {
   open: boolean
@@ -22,11 +35,7 @@ const VALORES_VAZIOS: TipoBeneficioFormValues = {
   ativo: true,
 }
 
-export function TipoBeneficioFormDialog({
-  open,
-  onClose,
-  tipoBeneficio,
-}: TipoBeneficioFormDialogProps) {
+export function TipoBeneficioFormDialog({ open, onClose, tipoBeneficio }: TipoBeneficioFormDialogProps) {
   const { showToast } = useToast()
   const criarTipoBeneficio = useCriarTipoBeneficio()
   const atualizarTipoBeneficio = useAtualizarTipoBeneficio()
@@ -58,15 +67,26 @@ export function TipoBeneficioFormDialog({
   }, [open, tipoBeneficio, reset])
 
   const onSubmit = async (dados: TipoBeneficioFormValues) => {
+    // A API rejeita string vazia em unidadeValor: omite o campo quando não houver unidade.
+    const payload = {
+      ...dados,
+      descricao: dados.descricao?.trim() || undefined,
+      unidadeValor: dados.unidadeValor || undefined,
+    }
     try {
       if (emEdicao && tipoBeneficio) {
         await atualizarTipoBeneficio.mutateAsync({
           id: tipoBeneficio.id,
-          dados: { nome: dados.nome, descricao: dados.descricao, unidadeValor: dados.unidadeValor, ativo: dados.ativo },
+          dados: {
+            nome: payload.nome,
+            descricao: payload.descricao,
+            unidadeValor: payload.unidadeValor,
+            ativo: payload.ativo,
+          },
         })
         showToast('Tipo de benefício atualizado com sucesso.')
       } else {
-        await criarTipoBeneficio.mutateAsync(dados)
+        await criarTipoBeneficio.mutateAsync(payload)
         showToast('Tipo de benefício cadastrado com sucesso.')
       }
       onClose()
@@ -79,64 +99,75 @@ export function TipoBeneficioFormDialog({
     <Modal open={open} onClose={onClose} title={emEdicao ? 'Editar tipo de benefício' : 'Novo tipo de benefício'}>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         <div>
-          <FieldLabel>Código</FieldLabel>
+          <FieldLabel htmlFor="tb-codigo">Código</FieldLabel>
+          {/* readOnly (e não disabled): campo desabilitado chega como undefined no submit do RHF. */}
           <input
+            id="tb-codigo"
             className={inputClass}
             placeholder="Ex: DESCONTO_PERCENTUAL"
+            maxLength={50}
+            readOnly={emEdicao}
             {...register('codigo')}
-            disabled={emEdicao}
           />
           <FieldError message={errors.codigo?.message} />
+          {emEdicao && <p className="mt-1 text-xs text-slate-400">O código não pode ser alterado após o cadastro.</p>}
         </div>
 
         <div>
-          <FieldLabel>Nome</FieldLabel>
-          <input className={inputClass} placeholder="Ex: Percentual (%)" {...register('nome')} />
+          <FieldLabel htmlFor="tb-nome">Nome</FieldLabel>
+          <input
+            id="tb-nome"
+            className={inputClass}
+            placeholder="Ex: Desconto percentual"
+            maxLength={200}
+            {...register('nome')}
+          />
           <FieldError message={errors.nome?.message} />
         </div>
 
         <div>
-          <FieldLabel>Unidade de valor (opcional)</FieldLabel>
-          <input className={inputClass} placeholder="Ex: %" {...register('unidadeValor')} />
-          <FieldError message={errors.unidadeValor?.message} />
+          <FieldLabel htmlFor="tb-unidade">Unidade de valor</FieldLabel>
+          <select id="tb-unidade" className={selectClass} {...register('unidadeValor')}>
+            <option value="">Sem unidade</option>
+            {UNIDADES_VALOR.map((u) => (
+              <option key={u.value} value={u.value}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-slate-400">
+            Define como o valor da campanha é interpretado (porcentagem ou valor em reais).
+          </p>
         </div>
 
         <div>
-          <FieldLabel>Descrição (opcional)</FieldLabel>
+          <FieldLabel htmlFor="tb-descricao">Descrição (opcional)</FieldLabel>
           <textarea
+            id="tb-descricao"
             rows={3}
             className={textareaClass}
             placeholder="Descreva como este benefício funciona…"
             {...register('descricao')}
           />
-          <FieldError message={errors.descricao?.message} />
         </div>
 
         <div className="flex items-center gap-2">
           <input
             type="checkbox"
-            id="ativo"
+            id="tb-ativo"
             className="h-4 w-4 rounded border-slate-300 text-blue-600"
             {...register('ativo')}
           />
-          <label htmlFor="ativo" className="text-sm font-medium text-slate-700">
+          <label htmlFor="tb-ativo" className="text-sm font-medium text-slate-700">
             Ativo
           </label>
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
+          <button type="button" onClick={onClose} className={btnSecondary}>
             Cancelar
           </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={isSubmitting} className={btnPrimary}>
             {isSubmitting ? 'Salvando…' : 'Salvar'}
           </button>
         </div>

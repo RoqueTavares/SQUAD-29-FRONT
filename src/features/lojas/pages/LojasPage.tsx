@@ -1,19 +1,34 @@
-import { useState } from 'react'
-import { Pencil, Plus, Search, Store, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
+import { useSortable } from '@/hooks/useSortable'
+import { Card } from '@/components/common/Card'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
 import { FilterBar } from '@/components/common/FilterBar'
+import { PageHeader } from '@/components/common/PageHeader'
+import { Pagination } from '@/components/common/Pagination'
+import { SearchInput } from '@/components/common/SearchInput'
+import { SortableHeader } from '@/components/common/SortableHeader'
+import { StatusBadge } from '@/components/common/StatusBadge'
 import { useToast } from '@/components/common/ToastProvider'
+import { btnPrimary, btnSmallDanger, btnSmallEdit, tdClass, thClass } from '@/components/common/form'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
+import { tomStatusCadastro } from '@/lib/status'
 import { useLojas, useRemoverLoja } from '@/hooks/useCadastros'
 import type { Loja } from '../types'
 import { LojaFormDialog } from '../components/LojaFormDialog'
+import { listarGruposLojas } from '../services/gruposLojas.service'
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 8
+
+type ColunaOrdenavel = 'nome' | 'status' | 'createdAt'
 
 export default function LojasPage() {
   const { data: lojas = [], isLoading, isError, error } = useLojas()
+  const { data: grupos = [] } = useQuery({ queryKey: ['grupos-lojas'], queryFn: listarGruposLojas })
   const removerLoja = useRemoverLoja()
   const { showToast } = useToast()
 
@@ -22,185 +37,139 @@ export default function LojasPage() {
   const [dialogAberto, setDialogAberto] = useState(false)
   const [lojaParaRemover, setLojaParaRemover] = useState<Loja | null>(null)
 
-  const filtradas = lojas.filter((loja) => {
-    const buscaLower = busca.trim().toLowerCase()
-    return !buscaLower || loja.nome.toLowerCase().includes(buscaLower)
-  })
+  const nomeDoGrupo = useMemo(() => new Map(grupos.map((g) => [g.id, g.nome])), [grupos])
 
-  const { page, setPage, totalPages, pageData } = usePagination(filtradas, PAGE_SIZE)
+  const filtradas = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return lojas.filter(
+      (loja) =>
+        !termo ||
+        loja.nome.toLowerCase().includes(termo) ||
+        (loja.cnpj ?? '').toLowerCase().includes(termo)
+    )
+  }, [lojas, busca])
 
-  const abrirNovaLoja = () => {
-    setLojaEmEdicao(null)
-    setDialogAberto(true)
-  }
-
-  const abrirEdicao = (loja: Loja) => {
-    setLojaEmEdicao(loja)
-    setDialogAberto(true)
-  }
+  const { sorted, sortKey, direction, toggleSort } = useSortable<Loja, ColunaOrdenavel>(
+    filtradas,
+    (loja, key) => loja[key]
+  )
+  const { page, setPage, totalPages, pageData } = usePagination(sorted, PAGE_SIZE)
 
   const confirmarRemocao = async () => {
     if (!lojaParaRemover) return
     try {
       await removerLoja.mutateAsync(lojaParaRemover.id)
       showToast('Loja removida com sucesso.')
-      setLojaParaRemover(null)
     } catch (err) {
       showToast(getErrorMessage(err), 'error')
+    } finally {
+      setLojaParaRemover(null)
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Lojas</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Cadastre e gerencie as lojas que participam das campanhas.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={abrirNovaLoja}
-          className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700"
-        >
-          <Plus size={15} />
-          Nova loja
-        </button>
-      </div>
-
-      <FilterBar onApply={() => {}} onClear={() => { setBusca(''); setPage(1) }} showClear={!!busca}>
-        <div className="relative min-w-48 flex-1">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="text"
-            placeholder="Buscar loja"
-            value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value)
-              setPage(1)
+    <div className="space-y-6">
+      <PageHeader
+        title="Lojas"
+        description="Cadastre e gerencie as lojas que participam das campanhas."
+        action={
+          <button
+            type="button"
+            onClick={() => {
+              setLojaEmEdicao(null)
+              setDialogAberto(true)
             }}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
-        </div>
+            className={btnPrimary}
+          >
+            <Plus size={15} aria-hidden="true" />
+            Nova loja
+          </button>
+        }
+      />
+
+      <FilterBar
+        onClear={() => {
+          setBusca('')
+          setPage(1)
+        }}
+        showClear={!!busca}
+      >
+        <SearchInput
+          value={busca}
+          onChange={(v) => {
+            setBusca(v)
+            setPage(1)
+          }}
+          placeholder="Buscar por nome ou CNPJ"
+        />
       </FilterBar>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-800">Lojas cadastradas</h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              {filtradas.length} {filtradas.length === 1 ? 'loja encontrada' : 'lojas encontradas'}
-            </p>
-          </div>
-        </div>
-
+      <Card
+        flush
+        title="Lojas cadastradas"
+        subtitle={`${filtradas.length} ${filtradas.length === 1 ? 'loja encontrada' : 'lojas encontradas'}`}
+      >
         {isLoading ? (
-          <div className="px-6 py-16 text-center text-sm text-slate-400">Carregando lojas…</div>
+          <LoadingState message="Carregando lojas…" />
         ) : isError ? (
-          <div className="px-6 py-16 text-center text-sm text-red-500">
-            {getErrorMessage(error, 'Não foi possível carregar as lojas.')}
-          </div>
+          <ErrorState message={getErrorMessage(error, 'Não foi possível carregar as lojas.')} />
         ) : pageData.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <Store size={36} className="mx-auto mb-3 text-slate-300" />
-            <p className="text-sm font-medium text-slate-400">Nenhuma loja encontrada</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Tente ajustar os filtros ou cadastrar uma nova loja.
-            </p>
-          </div>
+          <EmptyState
+            icon={Store}
+            title="Nenhuma loja encontrada"
+            description="Tente ajustar a busca ou cadastrar uma nova loja."
+          />
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60">
-                <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Loja
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  CNPJ
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Cadastrado em
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Ações
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageData.map((loja) => (
-                <tr key={loja.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-800">{loja.nome}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{loja.cnpj ?? '—'}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{loja.status}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(loja.createdAt)}</td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => abrirEdicao(loja)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
-                      >
-                        <Pencil size={13} />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLojaParaRemover(loja)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-red-200 hover:text-red-600"
-                      >
-                        <Trash2 size={13} />
-                        Remover
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60">
+                  <SortableHeader label="Loja" sortKey="nome" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <th className={thClass}>Grupo</th>
+                  <th className={thClass}>CNPJ</th>
+                  <SortableHeader label="Status" sortKey="status" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <SortableHeader label="Cadastrada em" sortKey="createdAt" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <th className={`${thClass} text-right`}>Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pageData.map((loja) => (
+                  <tr key={loja.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
+                    <td className={`${tdClass} font-semibold text-slate-800`}>{loja.nome}</td>
+                    <td className={tdClass}>{nomeDoGrupo.get(loja.grupoId) ?? '—'}</td>
+                    <td className={tdClass}>{loja.cnpj ?? '—'}</td>
+                    <td className={tdClass}>
+                      <StatusBadge tom={tomStatusCadastro(loja.status)}>{loja.status}</StatusBadge>
+                    </td>
+                    <td className={tdClass}>{formatDate(loja.createdAt)}</td>
+                    <td className={`${tdClass} text-right`}>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLojaEmEdicao(loja)
+                            setDialogAberto(true)
+                          }}
+                          className={btnSmallEdit}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          Editar
+                        </button>
+                        <button type="button" onClick={() => setLojaParaRemover(loja)} className={btnSmallDanger}>
+                          <Trash2 size={13} aria-hidden="true" />
+                          Remover
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-6 py-4">
-            <p className="text-xs text-slate-500">
-              Página {page} de {totalPages}
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                ‹
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPage(p)}
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                    p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                ›
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      </Card>
 
       <LojaFormDialog open={dialogAberto} onClose={() => setDialogAberto(false)} loja={lojaEmEdicao} />
 

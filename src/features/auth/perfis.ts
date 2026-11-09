@@ -15,3 +15,55 @@ export function temPapel(usuario: Usuario | null, ...papeis: PapelUsuario[]): bo
 export function rotaInicial(papel: PapelUsuario): string {
   return papel === 'cliente' ? '/meus-vouchers' : '/'
 }
+
+// Catálogo de permissões — espelha RSIV.Domain.Seguranca.Permissoes. A API é a fonte da verdade;
+// aqui as constantes servem só para esconder telas e botões.
+export const PERMISSOES = {
+  campanhasVer: 'campanhas.ver',
+  campanhasCriar: 'campanhas.criar',
+  campanhasEditar: 'campanhas.editar',
+  campanhasExcluir: 'campanhas.excluir',
+  campanhasEnviarAprovacao: 'campanhas.enviar_aprovacao',
+  campanhasAprovar: 'campanhas.aprovar',
+  vouchersVer: 'vouchers.ver',
+  vouchersValidar: 'vouchers.validar',
+  vouchersCancelar: 'vouchers.cancelar',
+  vendasRegistrar: 'vendas.registrar',
+  clientesGerenciar: 'clientes.gerenciar',
+  lojasGerenciar: 'lojas.gerenciar',
+  canaisGerenciar: 'canais.gerenciar',
+  tiposGerenciar: 'tipos.gerenciar',
+  logsVer: 'logs.ver',
+  usuariosGerenciar: 'usuarios.gerenciar',
+} as const
+
+export type Permissao = (typeof PERMISSOES)[keyof typeof PERMISSOES]
+
+const TODAS: string[] = Object.values(PERMISSOES)
+
+const PADRAO_GESTOR: string[] = [
+  PERMISSOES.campanhasVer,
+  PERMISSOES.campanhasCriar,
+  PERMISSOES.campanhasEditar,
+  PERMISSOES.campanhasEnviarAprovacao,
+  PERMISSOES.campanhasAprovar,
+  PERMISSOES.vouchersVer,
+  PERMISSOES.vouchersValidar,
+  PERMISSOES.vouchersCancelar,
+  PERMISSOES.vendasRegistrar,
+  PERMISSOES.clientesGerenciar,
+]
+
+/** Permissões do usuário; sessões antigas (sem a lista) caem no padrão do papel. */
+export function permissoesDe(usuario: Usuario | null): string[] {
+  if (!usuario) return []
+  if (usuario.permissoes) return usuario.permissoes
+  const papel = papelDe(usuario)
+  if (papel === 'admin') return TODAS
+  if (papel === 'gestor') return PADRAO_GESTOR
+  return []
+}
+
+export function temPermissao(usuario: Usuario | null, permissao: string): boolean {
+  return permissoesDe(usuario).includes(permissao)
+}

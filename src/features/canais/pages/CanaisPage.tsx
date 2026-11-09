@@ -1,18 +1,26 @@
-import { useState } from 'react'
-import { Pencil, Plus, Radio, Search, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Pencil, Plus, Radio, Trash2 } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
 import { useSortable } from '@/hooks/useSortable'
+import { Card } from '@/components/common/Card'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
 import { FilterBar } from '@/components/common/FilterBar'
+import { PageHeader } from '@/components/common/PageHeader'
+import { Pagination } from '@/components/common/Pagination'
+import { SearchInput } from '@/components/common/SearchInput'
 import { SortableHeader } from '@/components/common/SortableHeader'
+import { StatusBadge } from '@/components/common/StatusBadge'
 import { useToast } from '@/components/common/ToastProvider'
+import { btnPrimary, btnSmallDanger, btnSmallEdit, tdClass, thClass } from '@/components/common/form'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
+import { tomStatusCadastro } from '@/lib/status'
 import { useCanais, useRemoverCanal } from '@/hooks/useCadastros'
 import type { Canal } from '../types'
 import { CanalFormDialog } from '../components/CanalFormDialog'
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 8
 
 type ColunaOrdenavel = 'nome' | 'status' | 'createdAt'
 
@@ -26,198 +34,128 @@ export default function CanaisPage() {
   const [dialogAberto, setDialogAberto] = useState(false)
   const [canalParaRemover, setCanalParaRemover] = useState<Canal | null>(null)
 
-  const filtrados = canais.filter((canal) => {
-    const buscaLower = busca.trim().toLowerCase()
-    return !buscaLower || canal.nome.toLowerCase().includes(buscaLower)
-  })
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return canais.filter((canal) => !termo || canal.nome.toLowerCase().includes(termo))
+  }, [canais, busca])
 
   const { sorted, sortKey, direction, toggleSort } = useSortable<Canal, ColunaOrdenavel>(
     filtrados,
     (canal, key) => canal[key]
   )
-
   const { page, setPage, totalPages, pageData } = usePagination(sorted, PAGE_SIZE)
-
-  const abrirNovoCanal = () => {
-    setCanalEmEdicao(null)
-    setDialogAberto(true)
-  }
-
-  const abrirEdicao = (canal: Canal) => {
-    setCanalEmEdicao(canal)
-    setDialogAberto(true)
-  }
 
   const confirmarRemocao = async () => {
     if (!canalParaRemover) return
     try {
       await removerCanal.mutateAsync(canalParaRemover.id)
       showToast('Canal removido com sucesso.')
-      setCanalParaRemover(null)
     } catch (err) {
       showToast(getErrorMessage(err), 'error')
+    } finally {
+      setCanalParaRemover(null)
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Canais</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Cadastre os canais de venda em que as campanhas podem ser utilizadas.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={abrirNovoCanal}
-          className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700"
-        >
-          <Plus size={15} />
-          Novo canal
-        </button>
-      </div>
-
-      <FilterBar onApply={() => {}} onClear={() => { setBusca(''); setPage(1) }} showClear={!!busca}>
-        <div className="relative min-w-48 flex-1">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="text"
-            placeholder="Buscar por nome"
-            value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value)
-              setPage(1)
+    <div className="space-y-6">
+      <PageHeader
+        title="Canais"
+        description="Cadastre os canais de venda em que as campanhas podem ser utilizadas."
+        action={
+          <button
+            type="button"
+            onClick={() => {
+              setCanalEmEdicao(null)
+              setDialogAberto(true)
             }}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
-        </div>
+            className={btnPrimary}
+          >
+            <Plus size={15} aria-hidden="true" />
+            Novo canal
+          </button>
+        }
+      />
+
+      <FilterBar
+        onClear={() => {
+          setBusca('')
+          setPage(1)
+        }}
+        showClear={!!busca}
+      >
+        <SearchInput
+          value={busca}
+          onChange={(v) => {
+            setBusca(v)
+            setPage(1)
+          }}
+          placeholder="Buscar por nome"
+        />
       </FilterBar>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-800">Canais cadastrados</h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              {filtrados.length} {filtrados.length === 1 ? 'canal encontrado' : 'canais encontrados'}
-            </p>
-          </div>
-        </div>
-
+      <Card
+        flush
+        title="Canais cadastrados"
+        subtitle={`${filtrados.length} ${filtrados.length === 1 ? 'canal encontrado' : 'canais encontrados'}`}
+      >
         {isLoading ? (
-          <div className="px-6 py-16 text-center text-sm text-slate-400">Carregando canais…</div>
+          <LoadingState message="Carregando canais…" />
         ) : isError ? (
-          <div className="px-6 py-16 text-center text-sm text-red-500">
-            {getErrorMessage(error, 'Não foi possível carregar os canais.')}
-          </div>
+          <ErrorState message={getErrorMessage(error, 'Não foi possível carregar os canais.')} />
         ) : pageData.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <Radio size={36} className="mx-auto mb-3 text-slate-300" />
-            <p className="text-sm font-medium text-slate-400">Nenhum canal encontrado</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Tente ajustar os filtros ou cadastrar um novo canal.
-            </p>
-          </div>
+          <EmptyState
+            icon={Radio}
+            title="Nenhum canal encontrado"
+            description="Tente ajustar a busca ou cadastrar um novo canal."
+          />
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60">
-                <SortableHeader
-                  label="Canal"
-                  sortKey="nome"
-                  activeKey={sortKey}
-                  direction={direction}
-                  onSort={toggleSort}
-                />
-                <SortableHeader
-                  label="Status"
-                  sortKey="status"
-                  activeKey={sortKey}
-                  direction={direction}
-                  onSort={toggleSort}
-                />
-                <SortableHeader
-                  label="Cadastrado em"
-                  sortKey="createdAt"
-                  activeKey={sortKey}
-                  direction={direction}
-                  onSort={toggleSort}
-                />
-                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Ações
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageData.map((canal) => (
-                <tr key={canal.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-800">{canal.nome}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{canal.status}</td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(canal.createdAt)}</td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => abrirEdicao(canal)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
-                      >
-                        <Pencil size={13} />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCanalParaRemover(canal)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-red-200 hover:text-red-600"
-                      >
-                        <Trash2 size={13} />
-                        Remover
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60">
+                  <SortableHeader label="Canal" sortKey="nome" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <SortableHeader label="Status" sortKey="status" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <SortableHeader label="Cadastrado em" sortKey="createdAt" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <th className={`${thClass} text-right`}>Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pageData.map((canal) => (
+                  <tr key={canal.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
+                    <td className={`${tdClass} font-semibold text-slate-800`}>{canal.nome}</td>
+                    <td className={tdClass}>
+                      <StatusBadge tom={tomStatusCadastro(canal.status)}>{canal.status}</StatusBadge>
+                    </td>
+                    <td className={tdClass}>{formatDate(canal.createdAt)}</td>
+                    <td className={`${tdClass} text-right`}>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCanalEmEdicao(canal)
+                            setDialogAberto(true)
+                          }}
+                          className={btnSmallEdit}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          Editar
+                        </button>
+                        <button type="button" onClick={() => setCanalParaRemover(canal)} className={btnSmallDanger}>
+                          <Trash2 size={13} aria-hidden="true" />
+                          Remover
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-6 py-4">
-            <p className="text-xs text-slate-500">
-              Página {page} de {totalPages}
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                ‹
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPage(p)}
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                    p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                ›
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      </Card>
 
       <CanalFormDialog open={dialogAberto} onClose={() => setDialogAberto(false)} canal={canalEmEdicao} />
 

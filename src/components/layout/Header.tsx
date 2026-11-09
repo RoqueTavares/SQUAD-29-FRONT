@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Menu, Search } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useBreadcrumb } from '@/router/breadcrumb'
 
 interface HeaderProps {
@@ -44,25 +44,6 @@ export default function Header({ onAbrirMenu }: HeaderProps) {
           })}
         </ol>
       </nav>
-
-      <div className="relative hidden md:block">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          type="search"
-          placeholder="Buscar parâmetros..."
-          aria-label="Buscar"
-          className="w-56 rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-        />
-      </div>
-
-      <button
-        type="button"
-        className="relative rounded-lg border border-slate-200 bg-white p-2 text-[#475569] hover:bg-slate-50"
-        aria-label="Notificações"
-      >
-        <Bell className="h-4 w-4" />
-      </button>
-
     </header>
   )
 }

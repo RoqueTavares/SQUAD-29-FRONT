@@ -10,9 +10,12 @@ export interface Loja {
 }
 
 export const lojaFormSchema = z.object({
-  nome: z.string().min(1, 'Informe o nome da loja'),
+  nome: z.string().trim().min(1, 'Informe o nome da loja').max(200, 'Máximo de 200 caracteres'),
   grupoId: z.string().min(1, 'Selecione um grupo de lojas'),
-  cnpj: z.string().optional(),
+  cnpj: z
+    .string()
+    .optional()
+    .refine((v) => !v || v.replace(/\D/g, '').length === 14, 'O CNPJ deve ter 14 dígitos'),
   status: z.string().min(1, 'Informe o status da loja'),
 })
 

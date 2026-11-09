@@ -1,18 +1,32 @@
-import { useState } from 'react'
-import { Gift, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Gift, Pencil, Plus, Trash2 } from 'lucide-react'
 import { usePagination } from '@/hooks/usePagination'
 import { useSortable } from '@/hooks/useSortable'
+import { Card } from '@/components/common/Card'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
+import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
 import { FilterBar } from '@/components/common/FilterBar'
+import { PageHeader } from '@/components/common/PageHeader'
+import { Pagination } from '@/components/common/Pagination'
+import { SearchInput } from '@/components/common/SearchInput'
 import { SortableHeader } from '@/components/common/SortableHeader'
+import { StatusBadge } from '@/components/common/StatusBadge'
 import { useToast } from '@/components/common/ToastProvider'
+import {
+  btnPrimary,
+  btnSmallDanger,
+  btnSmallEdit,
+  selectClass,
+  tdClass,
+  thClass,
+} from '@/components/common/form'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatDate } from '@/lib/utils'
 import { useRemoverTipoBeneficio, useTiposBeneficio } from '@/hooks/useCadastros'
-import type { TipoBeneficio } from '../types'
+import { rotuloUnidade, type TipoBeneficio } from '../types'
 import { TipoBeneficioFormDialog } from '../components/TipoBeneficioFormDialog'
 
-const PAGE_SIZE = 5
+const PAGE_SIZE = 8
 
 type ColunaOrdenavel = 'nome' | 'codigo' | 'createdAt'
 
@@ -22,108 +36,84 @@ export default function TiposBeneficioPage() {
   const { showToast } = useToast()
 
   const [busca, setBusca] = useState('')
-  const [statusRascunho, setStatusRascunho] = useState('')
   const [filtroStatus, setFiltroStatus] = useState('')
   const [tipoEmEdicao, setTipoEmEdicao] = useState<TipoBeneficio | null>(null)
   const [dialogAberto, setDialogAberto] = useState(false)
   const [tipoParaRemover, setTipoParaRemover] = useState<TipoBeneficio | null>(null)
 
-  const filtrados = tiposBeneficio.filter((tipo) => {
-    const buscaLower = busca.trim().toLowerCase()
-    const matchBusca =
-      !buscaLower ||
-      tipo.nome.toLowerCase().includes(buscaLower) ||
-      tipo.codigo.toLowerCase().includes(buscaLower)
-    const matchStatus =
-      !filtroStatus ||
-      (filtroStatus === 'ativo' && tipo.ativo) ||
-      (filtroStatus === 'inativo' && !tipo.ativo)
-    return matchBusca && matchStatus
-  })
+  const filtrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return tiposBeneficio.filter((tipo) => {
+      const passaBusca =
+        !termo || tipo.nome.toLowerCase().includes(termo) || tipo.codigo.toLowerCase().includes(termo)
+      const passaStatus =
+        !filtroStatus || (filtroStatus === 'ativo' ? tipo.ativo : !tipo.ativo)
+      return passaBusca && passaStatus
+    })
+  }, [tiposBeneficio, busca, filtroStatus])
 
   const { sorted, sortKey, direction, toggleSort } = useSortable<TipoBeneficio, ColunaOrdenavel>(
     filtrados,
     (tipo, key) => tipo[key]
   )
-
   const { page, setPage, totalPages, pageData } = usePagination(sorted, PAGE_SIZE)
-
-  const temFiltros = Boolean(busca || statusRascunho)
-
-  const aplicarFiltros = () => {
-    setFiltroStatus(statusRascunho)
-    setPage(1)
-  }
-
-  const limparFiltros = () => {
-    setBusca('')
-    setStatusRascunho('')
-    setFiltroStatus('')
-    setPage(1)
-  }
-
-  const abrirNovoTipo = () => {
-    setTipoEmEdicao(null)
-    setDialogAberto(true)
-  }
-
-  const abrirEdicao = (tipo: TipoBeneficio) => {
-    setTipoEmEdicao(tipo)
-    setDialogAberto(true)
-  }
 
   const confirmarRemocao = async () => {
     if (!tipoParaRemover) return
     try {
       await removerTipoBeneficio.mutateAsync(tipoParaRemover.id)
       showToast('Tipo de benefício removido com sucesso.')
-      setTipoParaRemover(null)
     } catch (err) {
       showToast(getErrorMessage(err), 'error')
+    } finally {
+      setTipoParaRemover(null)
     }
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Tipos de Benefício</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Cadastre os tipos de benefício disponíveis para as campanhas.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={abrirNovoTipo}
-          className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700"
-        >
-          <Plus size={15} />
-          Novo tipo
-        </button>
-      </div>
-
-      <FilterBar onApply={aplicarFiltros} onClear={limparFiltros} showClear={temFiltros}>
-        <div className="relative min-w-48 flex-1">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="text"
-            placeholder="Buscar por nome ou código"
-            value={busca}
-            onChange={(e) => {
-              setBusca(e.target.value)
-              setPage(1)
+    <div className="space-y-6">
+      <PageHeader
+        title="Tipos de benefício"
+        description="Cadastre os tipos de benefício disponíveis para as campanhas."
+        action={
+          <button
+            type="button"
+            onClick={() => {
+              setTipoEmEdicao(null)
+              setDialogAberto(true)
             }}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          />
-        </div>
+            className={btnPrimary}
+          >
+            <Plus size={15} aria-hidden="true" />
+            Novo tipo
+          </button>
+        }
+      />
 
+      <FilterBar
+        onClear={() => {
+          setBusca('')
+          setFiltroStatus('')
+          setPage(1)
+        }}
+        showClear={!!busca || !!filtroStatus}
+      >
+        <SearchInput
+          value={busca}
+          onChange={(v) => {
+            setBusca(v)
+            setPage(1)
+          }}
+          placeholder="Buscar por nome ou código"
+        />
         <select
-          value={statusRascunho}
-          onChange={(e) => setStatusRascunho(e.target.value)}
-          className="min-w-36 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          aria-label="Filtrar por status"
+          value={filtroStatus}
+          onChange={(e) => {
+            setFiltroStatus(e.target.value)
+            setPage(1)
+          }}
+          className={`${selectClass} w-auto min-w-40`}
         >
           <option value="">Todos os status</option>
           <option value="ativo">Ativo</option>
@@ -131,152 +121,78 @@ export default function TiposBeneficioPage() {
         </select>
       </FilterBar>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-800">Tipos cadastrados</h2>
-            <p className="mt-0.5 text-xs text-slate-400">
-              {filtrados.length} {filtrados.length === 1 ? 'tipo encontrado' : 'tipos encontrados'}
-            </p>
-          </div>
-        </div>
-
+      <Card
+        flush
+        title="Tipos cadastrados"
+        subtitle={`${filtrados.length} ${filtrados.length === 1 ? 'tipo encontrado' : 'tipos encontrados'}`}
+      >
         {isLoading ? (
-          <div className="px-6 py-16 text-center text-sm text-slate-400">
-            Carregando tipos de benefício…
-          </div>
+          <LoadingState message="Carregando tipos de benefício…" />
         ) : isError ? (
-          <div className="px-6 py-16 text-center text-sm text-red-500">
-            {getErrorMessage(error, 'Não foi possível carregar os tipos de benefício.')}
-          </div>
+          <ErrorState message={getErrorMessage(error, 'Não foi possível carregar os tipos de benefício.')} />
         ) : pageData.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <Gift size={36} className="mx-auto mb-3 text-slate-300" />
-            <p className="text-sm font-medium text-slate-400">Nenhum tipo de benefício encontrado</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Tente ajustar os filtros ou cadastrar um novo tipo.
-            </p>
-          </div>
+          <EmptyState
+            icon={Gift}
+            title="Nenhum tipo de benefício encontrado"
+            description="Tente ajustar os filtros ou cadastrar um novo tipo."
+          />
         ) : (
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60">
-                <SortableHeader
-                  label="Tipo de benefício"
-                  sortKey="nome"
-                  activeKey={sortKey}
-                  direction={direction}
-                  onSort={toggleSort}
-                />
-                <SortableHeader
-                  label="Código"
-                  sortKey="codigo"
-                  activeKey={sortKey}
-                  direction={direction}
-                  onSort={toggleSort}
-                />
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Descrição
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Status
-                </th>
-                <SortableHeader
-                  label="Cadastrado em"
-                  sortKey="createdAt"
-                  activeKey={sortKey}
-                  direction={direction}
-                  onSort={toggleSort}
-                />
-                <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Ações
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageData.map((tipo) => (
-                <tr key={tipo.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
-                  <td className="px-6 py-4 text-sm font-semibold text-slate-800">{tipo.nome}</td>
-                  <td className="px-4 py-4">
-                    <span className="inline-flex items-center rounded-lg border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                      {tipo.codigo}
-                    </span>
-                  </td>
-                  <td className="max-w-sm px-4 py-4 text-sm text-slate-600">{tipo.descricao ?? '—'}</td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                        tipo.ativo
-                          ? 'border-green-200 bg-green-50 text-green-700'
-                          : 'border-slate-200 bg-slate-100 text-slate-500'
-                      }`}
-                    >
-                      <span className={`h-1.5 w-1.5 rounded-full ${tipo.ativo ? 'bg-green-500' : 'bg-slate-400'}`} />
-                      {tipo.ativo ? 'Ativo' : 'Inativo'}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-sm text-slate-600">{formatDate(tipo.createdAt)}</td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => abrirEdicao(tipo)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-blue-200 hover:text-blue-600"
-                      >
-                        <Pencil size={13} />
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTipoParaRemover(tipo)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-all hover:border-red-200 hover:text-red-600"
-                      >
-                        <Trash2 size={13} />
-                        Remover
-                      </button>
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/60">
+                  <SortableHeader label="Tipo de benefício" sortKey="nome" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <SortableHeader label="Código" sortKey="codigo" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <th className={thClass}>Unidade</th>
+                  <th className={thClass}>Descrição</th>
+                  <th className={thClass}>Status</th>
+                  <SortableHeader label="Cadastrado em" sortKey="createdAt" activeKey={sortKey} direction={direction} onSort={toggleSort} />
+                  <th className={`${thClass} text-right`}>Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {pageData.map((tipo) => (
+                  <tr key={tipo.id} className="border-b border-slate-50 last:border-0 hover:bg-blue-50/30">
+                    <td className={`${tdClass} font-semibold text-slate-800`}>{tipo.nome}</td>
+                    <td className={tdClass}>
+                      <StatusBadge tom="info">{tipo.codigo}</StatusBadge>
+                    </td>
+                    <td className={tdClass}>{rotuloUnidade(tipo.unidadeValor)}</td>
+                    <td className={`${tdClass} max-w-xs`}>{tipo.descricao || '—'}</td>
+                    <td className={tdClass}>
+                      <StatusBadge tom={tipo.ativo ? 'success' : 'neutral'}>
+                        {tipo.ativo ? 'Ativo' : 'Inativo'}
+                      </StatusBadge>
+                    </td>
+                    <td className={tdClass}>{formatDate(tipo.createdAt)}</td>
+                    <td className={`${tdClass} text-right`}>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTipoEmEdicao(tipo)
+                            setDialogAberto(true)
+                          }}
+                          className={btnSmallEdit}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          Editar
+                        </button>
+                        <button type="button" onClick={() => setTipoParaRemover(tipo)} className={btnSmallDanger}>
+                          <Trash2 size={13} aria-hidden="true" />
+                          Remover
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
 
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/40 px-6 py-4">
-            <p className="text-xs text-slate-500">
-              Página {page} de {totalPages}
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                ‹
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => setPage(p)}
-                  className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition-all ${
-                    p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-all hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                ›
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      </Card>
 
       <TipoBeneficioFormDialog
         open={dialogAberto}

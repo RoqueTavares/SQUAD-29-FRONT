@@ -1,48 +1,53 @@
 import { api } from '@/lib/api'
 
+// A API serializa em camelCase (System.Text.Json padrão do ASP.NET).
 export interface VoucherResumoResponse {
   id: string
   codigo: string
   status: string
-  campanha_id: string
-  campanha_nome: string
-  data_geracao: string
-  data_validade: string | null
-  data_utilizacao: string | null
+  campanhaId: string
+  campanhaNome: string
+  dataGeracao: string
+  dataValidade: string | null
+  dataUtilizacao: string | null
 }
 
 export interface CampanhaOrigemResponse {
   id: string
   nome: string
   descricao: string | null
-  data_inicio: string
-  data_fim: string
-  tipo_beneficio: string
-  unidade_valor: string | null
-  valor_beneficio: number | null
+  dataInicio: string
+  dataFim: string
+  tipoBeneficio: string
+  unidadeValor: string | null
+  valorBeneficio: number | null
 }
 
 export interface RestricoesVoucherResponse {
-  valor_minimo: number | null
-  limite_uso_cliente: number | null
-  data_inicio_validade: string | null
-  data_fim_validade: string | null
-  canal_ids: string[]
+  valorMinimo: number | null
+  limiteUsoCliente: number | null
+  dataInicioValidade: string | null
+  dataFimValidade: string | null
+  canalIds: string[]
 }
 
 export interface VoucherDetalheResponse {
   id: string
   codigo: string
   status: string
-  cliente_id: string
-  data_geracao: string
-  data_validade: string | null
-  data_utilizacao: string | null
+  clienteId: string
+  dataGeracao: string
+  dataValidade: string | null
+  dataUtilizacao: string | null
   campanha: CampanhaOrigemResponse
   restricoes: RestricoesVoucherResponse | null
 }
 
-interface PagedResult<T> {
+export interface VoucherCampanhaResponse extends VoucherResumoResponse {
+  clienteId: string
+}
+
+export interface PagedResult<T> {
   items: T[]
   total: number
   page: number
@@ -50,7 +55,7 @@ interface PagedResult<T> {
 }
 
 export async function buscarVoucherPorCodigo(codigo: string): Promise<VoucherDetalheResponse> {
-  const res = await api.get<VoucherDetalheResponse>(`/api/v1/vouchers/${codigo}`)
+  const res = await api.get<VoucherDetalheResponse>(`/api/v1/vouchers/${encodeURIComponent(codigo)}`)
   return res.data
 }
 
@@ -67,6 +72,19 @@ export async function listarVouchersPorCliente(
   return res.data
 }
 
+export async function listarVouchersDaCampanha(
+  campanhaId: string,
+  status?: string,
+  page = 1,
+  pageSize = 10
+): Promise<PagedResult<VoucherCampanhaResponse>> {
+  const res = await api.get<PagedResult<VoucherCampanhaResponse>>(
+    `/api/v1/campanhas/${campanhaId}/vouchers`,
+    { params: { status: status || undefined, page, pageSize } }
+  )
+  return res.data
+}
+
 export async function cancelarVoucher(codigo: string): Promise<void> {
-  await api.patch(`/api/v1/vouchers/${codigo}/status`, { novoStatus: 'Cancelado' })
+  await api.patch(`/api/v1/vouchers/${encodeURIComponent(codigo)}/status`, { novoStatus: 'Cancelado' })
 }

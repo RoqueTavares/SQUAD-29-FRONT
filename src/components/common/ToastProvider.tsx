@@ -36,10 +36,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed bottom-6 right-6 z-[100] flex flex-col gap-2">
+      <div
+        aria-live="polite"
+        className="fixed bottom-6 right-6 z-[100] flex max-w-[calc(100vw-3rem)] flex-col gap-2"
+      >
         {toasts.map((toast) => (
           <div
             key={toast.id}
+            role={toast.type === 'error' ? 'alert' : 'status'}
             className={`flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg min-w-72 max-w-sm ${
               toast.type === 'success'
                 ? 'border-green-200 bg-green-50 text-green-800'

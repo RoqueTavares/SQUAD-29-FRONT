@@ -7,9 +7,11 @@ import {
   Store,
   Radio,
   Gift,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react'
-import type { PapelUsuario } from '@/types'
+import type { PapelUsuario, Usuario } from '@/types'
+import { PERMISSOES, papelDe, temPermissao } from '@/features/auth/perfis'
 
 export type ContadorMenu = 'campanhas' | 'solicitacoes'
 
@@ -18,6 +20,8 @@ export interface ItemMenu {
   label: string
   icon: LucideIcon
   papeis: PapelUsuario[]
+  /** Permissão exigida para exibir o item; sem ela, vale só o papel. */
+  permissao?: string
   end?: boolean
   contador?: ContadorMenu
 }
@@ -27,9 +31,8 @@ export interface SecaoMenu {
   itens: ItemMenu[]
 }
 
-// Menu da área interna. Os três primeiros itens seguem o protótipo do Figma; as demais seções
-// mantêm as telas já existentes no projeto. Cada item só aparece para os perfis em `papeis`
-// (as rotas correspondentes também são protegidas em router/index.tsx).
+// Menu da área interna. Cada item só aparece para os papéis em `papeis` e para quem tem a
+// `permissao` (as rotas correspondentes também são protegidas em router/index.tsx).
 export const MENU_INTERNO: SecaoMenu[] = [
   {
     itens: [
@@ -39,6 +42,7 @@ export const MENU_INTERNO: SecaoMenu[] = [
         label: 'Campanhas',
         icon: Megaphone,
         papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.campanhasVer,
         contador: 'campanhas',
       },
       {
@@ -46,6 +50,7 @@ export const MENU_INTERNO: SecaoMenu[] = [
         label: 'Fila de Aprovação',
         icon: Users,
         papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.campanhasAprovar,
         contador: 'solicitacoes',
       },
     ],
@@ -53,24 +58,57 @@ export const MENU_INTERNO: SecaoMenu[] = [
   {
     titulo: 'Operação',
     itens: [
-      { to: '/vouchers', label: 'Vouchers', icon: Ticket, papeis: ['admin', 'gestor'] },
-      { to: '/vendas/nova', label: 'Nova Venda', icon: ShoppingCart, papeis: ['admin', 'gestor'] },
+      {
+        to: '/vouchers',
+        label: 'Vouchers',
+        icon: Ticket,
+        papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.vouchersVer,
+      },
+      {
+        to: '/vendas/nova',
+        label: 'Nova Venda',
+        icon: ShoppingCart,
+        papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.vendasRegistrar,
+      },
     ],
   },
   {
     titulo: 'Cadastros',
     itens: [
-      { to: '/lojas', label: 'Lojas', icon: Store, papeis: ['admin', 'gestor'] },
-      { to: '/canais', label: 'Canais', icon: Radio, papeis: ['admin', 'gestor'] },
-      { to: '/tipos-beneficio', label: 'Tipos de Benefício', icon: Gift, papeis: ['admin', 'gestor'] },
+      { to: '/lojas', label: 'Lojas', icon: Store, papeis: ['admin', 'gestor'], permissao: PERMISSOES.lojasGerenciar },
+      { to: '/canais', label: 'Canais', icon: Radio, papeis: ['admin', 'gestor'], permissao: PERMISSOES.canaisGerenciar },
+      {
+        to: '/tipos-beneficio',
+        label: 'Tipos de Benefício',
+        icon: Gift,
+        papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.tiposGerenciar,
+      },
+    ],
+  },
+  {
+    titulo: 'Configurações',
+    itens: [
+      {
+        to: '/configuracoes/usuarios',
+        label: 'Usuários e Permissões',
+        icon: ShieldCheck,
+        papeis: ['admin', 'gestor'],
+        permissao: PERMISSOES.usuariosGerenciar,
+      },
     ],
   },
 ]
 
-export function menuDoPapel(papel: PapelUsuario): SecaoMenu[] {
+export function menuDoUsuario(usuario: Usuario): SecaoMenu[] {
+  const papel = papelDe(usuario)
   return MENU_INTERNO.map((secao) => ({
     ...secao,
-    itens: secao.itens.filter((item) => item.papeis.includes(papel)),
+    itens: secao.itens.filter(
+      (item) => item.papeis.includes(papel) && (!item.permissao || temPermissao(usuario, item.permissao))
+    ),
   })).filter((secao) => secao.itens.length > 0)
 }
 

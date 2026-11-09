@@ -31,8 +31,8 @@ function createCrudHooks<T, CriarDto, AtualizarDto>(
 ) {
   const key = [queryKey]
 
-  function useListar() {
-    return useQuery({ queryKey: key, queryFn: service.listar })
+  function useListar(enabled = true) {
+    return useQuery({ queryKey: key, queryFn: service.listar, enabled })
   }
 
   function useCriar() {

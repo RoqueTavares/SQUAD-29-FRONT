@@ -7,6 +7,13 @@ interface UseSortableOptions<K extends string> {
   initialDirection?: SortDirection
 }
 
+function comparar(a: string | number, b: string | number): number {
+  if (typeof a === 'string' && typeof b === 'string') {
+    return a.localeCompare(b, 'pt-BR', { sensitivity: 'base', numeric: true })
+  }
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
 export function useSortable<T, K extends string>(
   items: T[],
   getValue: (item: T, key: K) => string | number,
@@ -17,15 +24,8 @@ export function useSortable<T, K extends string>(
 
   const sorted = useMemo(() => {
     if (!sortKey) return items
-    const copia = [...items]
-    copia.sort((a, b) => {
-      const va = getValue(a, sortKey)
-      const vb = getValue(b, sortKey)
-      if (va < vb) return direction === 'asc' ? -1 : 1
-      if (va > vb) return direction === 'asc' ? 1 : -1
-      return 0
-    })
-    return copia
+    const fator = direction === 'asc' ? 1 : -1
+    return [...items].sort((a, b) => fator * comparar(getValue(a, sortKey), getValue(b, sortKey)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, sortKey, direction])
 
