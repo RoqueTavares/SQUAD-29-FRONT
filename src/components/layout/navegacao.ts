@@ -2,8 +2,6 @@ import {
   LayoutGrid,
   Megaphone,
   Users,
-  Ticket,
-  ShoppingCart,
   Store,
   Layers,
   Radio,
@@ -60,20 +58,6 @@ export const MENU_INTERNO: SecaoMenu[] = [
   {
     titulo: 'Operação',
     itens: [
-      {
-        to: '/vouchers',
-        label: 'Vouchers',
-        icon: Ticket,
-        papeis: ['admin', 'gestor'],
-        permissao: PERMISSOES.vouchersVer,
-      },
-      {
-        to: '/vendas/nova',
-        label: 'Nova Venda',
-        icon: ShoppingCart,
-        papeis: ['admin', 'gestor'],
-        permissao: PERMISSOES.vendasRegistrar,
-      },
       {
         to: '/historico-operacoes',
         label: 'Histórico de operações',

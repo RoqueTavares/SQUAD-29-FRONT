@@ -54,11 +54,6 @@ export interface PagedResult<T> {
   pageSize: number
 }
 
-export async function buscarVoucherPorCodigo(codigo: string): Promise<VoucherDetalheResponse> {
-  const res = await api.get<VoucherDetalheResponse>(`/api/v1/vouchers/${encodeURIComponent(codigo)}`)
-  return res.data
-}
-
 export async function listarVouchersPorCliente(
   clienteId: string,
   status?: string,
@@ -83,10 +78,6 @@ export async function listarVouchersDaCampanha(
     { params: { status: status || undefined, page, pageSize } }
   )
   return res.data
-}
-
-export async function cancelarVoucher(codigo: string): Promise<void> {
-  await api.patch(`/api/v1/vouchers/${encodeURIComponent(codigo)}/status`, { novoStatus: 'Cancelado' })
 }
 
 /** Portal do cliente: o cliente é sempre o do token (a API ignora qualquer id). */
