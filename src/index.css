@@ -181,3 +181,28 @@ html.dark [class~='bg-slate-200'] {
 html.dark [class*='divide-slate-100'] > :not([hidden]) ~ :not([hidden]) {
   border-color: #334155;
 }
+
+/* Cabeçalho das tabelas: contraste alto nos dois temas (sobrepõe as classes bg-slate-50/60 usadas nas telas). */
+table thead tr[class] {
+  background-color: #e2e8f0;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+table thead th[class] {
+  color: #1e293b;
+  font-weight: 700;
+}
+
+table thead th[class] button {
+  color: inherit;
+}
+
+html.dark table thead tr[class] {
+  background-color: #0f172a;
+  border-bottom: 1px solid #475569;
+}
+
+html.dark table thead th[class],
+html.dark table thead th[class] button {
+  color: #f1f5f9;
+}

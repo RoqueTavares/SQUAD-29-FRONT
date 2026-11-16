@@ -4,7 +4,7 @@ import { Modal } from '@/components/common/Modal'
 import { btnPrimary, btnSecondary, FieldError, FieldLabel, inputClass } from '@/components/common/form'
 import { useToast } from '@/components/common/ToastProvider'
 import { getErrorMessage } from '@/lib/api-error'
-import { dataInputParaIso, isoParaDataInput, parseDecimalBR } from '@/lib/utils'
+import { dataInputParaIso, hojeParaDataInput, isoParaDataInput, parseDecimalBR } from '@/lib/utils'
 import { atualizarCampanha } from '../services/campanhas.service'
 import type { Campanha } from '../types'
 
@@ -24,6 +24,7 @@ export function EditarCampanhaDialog({ open, onClose, campanha, unidadeValor }: 
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [valor, setValor] = useState('')
+  const [valorMaximo, setValorMaximo] = useState('')
   const [erros, setErros] = useState<Record<string, string>>({})
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export function EditarCampanhaDialog({ open, onClose, campanha, unidadeValor }: 
     setDataInicio(isoParaDataInput(campanha.dataInicio))
     setDataFim(isoParaDataInput(campanha.dataFim))
     setValor(campanha.valorBeneficio == null ? '' : String(campanha.valorBeneficio).replace('.', ','))
+    setValorMaximo(campanha.valorMaximoDesconto == null ? '' : String(campanha.valorMaximoDesconto).replace('.', ','))
     setErros({})
   }, [open, campanha])
 
@@ -42,6 +44,7 @@ export function EditarCampanhaDialog({ open, onClose, campanha, unidadeValor }: 
         dataInicio: dataInputParaIso(dataInicio),
         dataFim: dataInputParaIso(dataFim),
         valorBeneficio: parseDecimalBR(valor),
+        valorMaximoDesconto: parseDecimalBR(valorMaximo),
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['campanhas'] })
@@ -57,9 +60,15 @@ export function EditarCampanhaDialog({ open, onClose, campanha, unidadeValor }: 
     if (!dataInicio) e.dataInicio = 'Informe a data de início.'
     if (!dataFim) e.dataFim = 'Informe a data de término.'
     if (dataInicio && dataFim && dataFim < dataInicio) e.dataFim = 'O término não pode ser anterior ao início.'
+    else if (dataFim && dataFim !== isoParaDataInput(campanha.dataFim) && dataFim < hojeParaDataInput())
+      e.dataFim = 'O término não pode ser anterior a hoje: a campanha já nasceria vencida.'
     const v = parseDecimalBR(valor)
     if (v === null || v <= 0) e.valor = 'Informe um valor maior que zero.'
     else if (unidadeValor === 'PERCENTUAL' && v > 100) e.valor = 'O percentual não pode passar de 100%.'
+    if (valorMaximo.trim()) {
+      const max = parseDecimalBR(valorMaximo)
+      if (max === null || max <= 0) e.valorMaximo = 'Informe um valor maior que zero ou deixe em branco.'
+    }
     setErros(e)
     if (Object.keys(e).length === 0) salvar.mutate()
   }
@@ -113,6 +122,18 @@ export function EditarCampanhaDialog({ open, onClose, campanha, unidadeValor }: 
             onChange={(e) => setValor(e.target.value)}
           />
           <FieldError message={erros.valor} />
+        </div>
+        <div>
+          <FieldLabel htmlFor="e-valor-maximo">Desconto máximo (R$) — opcional</FieldLabel>
+          <input
+            id="e-valor-maximo"
+            inputMode="decimal"
+            className={inputClass}
+            placeholder="Ex.: 200,00"
+            value={valorMaximo}
+            onChange={(e) => setValorMaximo(e.target.value)}
+          />
+          <FieldError message={erros.valorMaximo} />
         </div>
         <div className="flex justify-end gap-3 pt-2">
           <button type="button" onClick={onClose} className={btnSecondary}>

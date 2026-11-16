@@ -42,6 +42,14 @@ export function isoParaDataInput(iso: string | null | undefined): string {
   return iso ? iso.slice(0, 10) : ''
 }
 
+/** Data de hoje (fuso local) no formato yyyy-MM-dd, o mesmo de `<input type="date">`. */
+export function hojeParaDataInput(): string {
+  const d = new Date()
+  const mes = String(d.getMonth() + 1).padStart(2, '0')
+  const dia = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mes}-${dia}`
+}
+
 export function formatCurrency(value: number | null | undefined): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value ?? 0)
 }

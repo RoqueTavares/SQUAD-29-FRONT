@@ -28,6 +28,7 @@ import {
   ehUuid,
   formatCurrency,
   formatDateOnly,
+  hojeParaDataInput,
   parseDecimalBR,
 } from '@/lib/utils'
 import {
@@ -57,6 +58,7 @@ interface FormState {
   regras: RegraForm[]
   tipoBeneficioId: string
   valorBeneficio: string
+  valorMaximoDesconto: string
   valorMinimo: string
   limiteUsoCliente: string
   validadeInicio: string
@@ -81,6 +83,7 @@ const FORM_INICIAL: FormState = {
   regras: [novaRegra()],
   tipoBeneficioId: '',
   valorBeneficio: '',
+  valorMaximoDesconto: '',
   valorMinimo: '',
   limiteUsoCliente: '1',
   validadeInicio: '',
@@ -107,6 +110,8 @@ function validarEtapa(etapa: number, f: FormState, unidade: string | null | unde
     if (!f.dataFim) e.dataFim = 'Informe a data de término.'
     if (f.dataInicio && f.dataFim && f.dataFim < f.dataInicio)
       e.dataFim = 'A data de término não pode ser anterior à de início.'
+    else if (f.dataFim && f.dataFim < hojeParaDataInput())
+      e.dataFim = 'A data de término não pode ser anterior a hoje: a campanha já nasceria vencida.'
     if (!f.grupoId) e.grupoId = 'Selecione o grupo de lojas.'
     if (f.lojaIds.length === 0) e.lojaIds = 'Selecione ao menos uma loja.'
     if (f.canalIds.length === 0) e.canalIds = 'Selecione ao menos um canal.'
@@ -129,6 +134,10 @@ function validarEtapa(etapa: number, f: FormState, unidade: string | null | unde
     const v = parseDecimalBR(f.valorBeneficio)
     if (v === null || v <= 0) e.valorBeneficio = 'Informe um valor maior que zero.'
     else if (unidade === 'PERCENTUAL' && v > 100) e.valorBeneficio = 'O percentual não pode passar de 100%.'
+    if (f.valorMaximoDesconto.trim()) {
+      const max = parseDecimalBR(f.valorMaximoDesconto)
+      if (max === null || max <= 0) e.valorMaximoDesconto = 'Informe um valor maior que zero ou deixe em branco.'
+    }
   }
   if (etapa === 3) {
     const min = parseDecimalBR(f.valorMinimo)
@@ -220,6 +229,7 @@ export default function NovaCampanhaPage() {
         lojaIds: form.lojaIds,
         canalIds: form.canalIds,
         valorBeneficio,
+        valorMaximoDesconto: parseDecimalBR(form.valorMaximoDesconto),
       })
 
       try {
@@ -351,7 +361,7 @@ export default function NovaCampanhaPage() {
                       id="c-fim"
                       type="date"
                       className={inputClass}
-                      min={form.dataInicio || undefined}
+                      min={form.dataInicio && form.dataInicio > hojeParaDataInput() ? form.dataInicio : hojeParaDataInput()}
                       value={form.dataFim}
                       onChange={(e) => set('dataFim', e.target.value)}
                     />
@@ -619,6 +629,23 @@ export default function NovaCampanhaPage() {
                   />
                   <FieldError message={erros.valorBeneficio} />
                 </div>
+
+                <div className="max-w-xs">
+                  <FieldLabel htmlFor="c-valor-maximo">Desconto máximo (R$) — opcional</FieldLabel>
+                  <input
+                    id="c-valor-maximo"
+                    inputMode="decimal"
+                    className={inputClass}
+                    placeholder="Ex.: 200,00"
+                    value={form.valorMaximoDesconto}
+                    onChange={(e) => set('valorMaximoDesconto', e.target.value)}
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    Teto em reais para o desconto de cada compra. Ex.: 20% com máximo de R$ 200,00 — em uma compra de
+                    R$ 8.000 o desconto será de R$ 200,00, e não de R$ 1.600,00.
+                  </p>
+                  <FieldError message={erros.valorMaximoDesconto} />
+                </div>
               </>
             )}
 
@@ -796,6 +823,10 @@ function Revisao({
           }
         />
         <LinhaRevisao rotulo="Benefício" valor={descreverBeneficio(tipo, parseDecimalBR(form.valorBeneficio))} />
+        <LinhaRevisao
+          rotulo="Desconto máximo"
+          valor={form.valorMaximoDesconto.trim() ? formatCurrency(parseDecimalBR(form.valorMaximoDesconto)) : 'Sem limite'}
+        />
         <LinhaRevisao rotulo="Valor mínimo" valor={formatCurrency(parseDecimalBR(form.valorMinimo))} />
         <LinhaRevisao rotulo="Limite por cliente" valor={form.limiteUsoCliente} />
         <LinhaRevisao
