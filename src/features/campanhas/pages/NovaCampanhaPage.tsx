@@ -196,6 +196,21 @@ export default function NovaCampanhaPage() {
   const tiposAtivos = (tiposQuery.data ?? []).filter((t) => t.ativo)
   const tipoSelecionado = tiposQuery.data?.find((t) => t.id === form.tipoBeneficioId)
 
+  // A regra VALOR_MINIMO vale na geração e no resgate; a restrição só no resgate.
+  // Se a restrição for maior que a regra, o voucher é gerado com um mínimo de uso mais alto.
+  const avisoValorMinimo = (() => {
+    const restricao = parseDecimalBR(form.valorMinimo)
+    const minimosDasRegras = form.regras
+      .filter((r) => r.tipo === 'VALOR_MINIMO')
+      .map((r) => parseDecimalBR(r.valor))
+      .filter((v): v is number => v !== null && v > 0)
+    if (restricao === null || minimosDasRegras.length === 0) return null
+    const regra = Math.max(...minimosDasRegras)
+    return restricao > regra
+      ? `Atenção: este valor é maior que o da regra de valor mínimo (${formatCurrency(regra)}). O cliente ganhará o voucher com uma compra a partir de ${formatCurrency(regra)}, mas só conseguirá usá-lo em compras a partir de ${formatCurrency(restricao)}.`
+      : null
+  })()
+
   const set = <K extends keyof FormState>(campo: K, valor: FormState[K]) =>
     setForm((f) => ({ ...f, [campo]: valor }))
 
@@ -522,6 +537,10 @@ export default function NovaCampanhaPage() {
                                 value={r.valor}
                                 onChange={(e) => atualizarRegra(r.key, { valor: e.target.value })}
                               />
+                              <p className="mt-1 text-xs text-slate-400">
+                                Vale na geração do voucher (a compra precisa atingir este valor para gerá-lo) e
+                                também no resgate.
+                              </p>
                             </>
                           ) : (
                             <>
@@ -639,6 +658,15 @@ export default function NovaCampanhaPage() {
                       value={form.valorMinimo}
                       onChange={(e) => set('valorMinimo', e.target.value)}
                     />
+                    <p className="mt-1 text-xs text-slate-400">
+                      Vale só no resgate do voucher. Use 0 para não exigir mínimo. A regra de valor mínimo (etapa
+                      2) também continua valendo no resgate.
+                    </p>
+                    {avisoValorMinimo && (
+                      <p role="alert" className="mt-1 text-xs text-amber-600">
+                        {avisoValorMinimo}
+                      </p>
+                    )}
                     <FieldError message={erros.valorMinimo} />
                   </div>
                   <div>
