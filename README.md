@@ -106,9 +106,6 @@ features/<nome>/
 | `/campanhas/:id/desempenho` | Indicadores consolidados de desempenho da campanha |
 | `/aprovacao` | Solicitações de publicação pendentes |
 | `/aprovacao/:id` | Revisar e aprovar/rejeitar solicitação |
-| `/vouchers` | Consulta de vouchers |
-| `/vouchers/:id` | Detalhes do voucher |
-| `/vendas/nova` | Registrar compra e validar voucher |
 | `/historico-operacoes` | Histórico de operações (somente Administrador) |
 
 ### Desempenho da campanha (US008)

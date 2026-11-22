@@ -9,9 +9,7 @@ import NovaCampanhaPage from '@/features/campanhas/pages/NovaCampanhaPage'
 import DetalhesCampanhaPage from '@/features/campanhas/pages/DetalhesCampanhaPage'
 import AprovacaoPage from '@/features/aprovacao/pages/AprovacaoPage'
 import DetalheSolicitacaoPage from '@/features/aprovacao/pages/DetalheSolicitacaoPage'
-import VouchersPage from '@/features/vouchers/pages/VouchersPage'
 import MeusVouchersPage from '@/features/vouchers/pages/MeusVouchersPage'
-import NovaTransacaoPage from '@/features/vendas/pages/NovaTransacaoPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
 import LojasPage from '@/features/lojas/pages/LojasPage'
 import GruposLojasPage from '@/features/grupos-lojas/pages/GruposLojasPage'
@@ -97,18 +95,6 @@ export const router = createBrowserRouter([
             loader: exigirPermissao(PERMISSOES.campanhasAprovar),
             element: <DetalheSolicitacaoPage />,
             handle: trilha(APROVACAO, { label: 'Solicitação' }),
-          },
-          {
-            path: 'vouchers',
-            element: <VouchersPage />,
-            loader: exigirPermissao(PERMISSOES.vouchersVer),
-            handle: trilha({ label: 'Vouchers' }),
-          },
-          {
-            path: 'vendas/nova',
-            loader: exigirPermissao(PERMISSOES.vendasRegistrar),
-            element: <NovaTransacaoPage />,
-            handle: trilha({ label: 'Nova Venda' }),
           },
           {
             path: 'grupos-lojas',

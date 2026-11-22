@@ -28,7 +28,6 @@ import {
   ehUuid,
   formatCurrency,
   formatDateOnly,
-  hojeParaDataInput,
   parseDecimalBR,
 } from '@/lib/utils'
 import {
@@ -58,7 +57,6 @@ interface FormState {
   regras: RegraForm[]
   tipoBeneficioId: string
   valorBeneficio: string
-  valorMaximoDesconto: string
   valorMinimo: string
   limiteUsoCliente: string
   validadeInicio: string
@@ -83,7 +81,6 @@ const FORM_INICIAL: FormState = {
   regras: [novaRegra()],
   tipoBeneficioId: '',
   valorBeneficio: '',
-  valorMaximoDesconto: '',
   valorMinimo: '',
   limiteUsoCliente: '1',
   validadeInicio: '',
@@ -110,8 +107,6 @@ function validarEtapa(etapa: number, f: FormState, unidade: string | null | unde
     if (!f.dataFim) e.dataFim = 'Informe a data de término.'
     if (f.dataInicio && f.dataFim && f.dataFim < f.dataInicio)
       e.dataFim = 'A data de término não pode ser anterior à de início.'
-    else if (f.dataFim && f.dataFim < hojeParaDataInput())
-      e.dataFim = 'A data de término não pode ser anterior a hoje: a campanha já nasceria vencida.'
     if (!f.grupoId) e.grupoId = 'Selecione o grupo de lojas.'
     if (f.lojaIds.length === 0) e.lojaIds = 'Selecione ao menos uma loja.'
     if (f.canalIds.length === 0) e.canalIds = 'Selecione ao menos um canal.'
@@ -134,10 +129,6 @@ function validarEtapa(etapa: number, f: FormState, unidade: string | null | unde
     const v = parseDecimalBR(f.valorBeneficio)
     if (v === null || v <= 0) e.valorBeneficio = 'Informe um valor maior que zero.'
     else if (unidade === 'PERCENTUAL' && v > 100) e.valorBeneficio = 'O percentual não pode passar de 100%.'
-    if (f.valorMaximoDesconto.trim()) {
-      const max = parseDecimalBR(f.valorMaximoDesconto)
-      if (max === null || max <= 0) e.valorMaximoDesconto = 'Informe um valor maior que zero ou deixe em branco.'
-    }
   }
   if (etapa === 3) {
     const min = parseDecimalBR(f.valorMinimo)
@@ -205,6 +196,21 @@ export default function NovaCampanhaPage() {
   const tiposAtivos = (tiposQuery.data ?? []).filter((t) => t.ativo)
   const tipoSelecionado = tiposQuery.data?.find((t) => t.id === form.tipoBeneficioId)
 
+  // A regra VALOR_MINIMO vale na geração e no resgate; a restrição só no resgate.
+  // Se a restrição for maior que a regra, o voucher é gerado com um mínimo de uso mais alto.
+  const avisoValorMinimo = (() => {
+    const restricao = parseDecimalBR(form.valorMinimo)
+    const minimosDasRegras = form.regras
+      .filter((r) => r.tipo === 'VALOR_MINIMO')
+      .map((r) => parseDecimalBR(r.valor))
+      .filter((v): v is number => v !== null && v > 0)
+    if (restricao === null || minimosDasRegras.length === 0) return null
+    const regra = Math.max(...minimosDasRegras)
+    return restricao > regra
+      ? `Atenção: este valor é maior que o da regra de valor mínimo (${formatCurrency(regra)}). O cliente ganhará o voucher com uma compra a partir de ${formatCurrency(regra)}, mas só conseguirá usá-lo em compras a partir de ${formatCurrency(restricao)}.`
+      : null
+  })()
+
   const set = <K extends keyof FormState>(campo: K, valor: FormState[K]) =>
     setForm((f) => ({ ...f, [campo]: valor }))
 
@@ -229,7 +235,6 @@ export default function NovaCampanhaPage() {
         lojaIds: form.lojaIds,
         canalIds: form.canalIds,
         valorBeneficio,
-        valorMaximoDesconto: parseDecimalBR(form.valorMaximoDesconto),
       })
 
       try {
@@ -361,7 +366,7 @@ export default function NovaCampanhaPage() {
                       id="c-fim"
                       type="date"
                       className={inputClass}
-                      min={form.dataInicio && form.dataInicio > hojeParaDataInput() ? form.dataInicio : hojeParaDataInput()}
+                      min={form.dataInicio || undefined}
                       value={form.dataFim}
                       onChange={(e) => set('dataFim', e.target.value)}
                     />
@@ -532,6 +537,10 @@ export default function NovaCampanhaPage() {
                                 value={r.valor}
                                 onChange={(e) => atualizarRegra(r.key, { valor: e.target.value })}
                               />
+                              <p className="mt-1 text-xs text-slate-400">
+                                Vale na geração do voucher (a compra precisa atingir este valor para gerá-lo) e
+                                também no resgate.
+                              </p>
                             </>
                           ) : (
                             <>
@@ -629,23 +638,6 @@ export default function NovaCampanhaPage() {
                   />
                   <FieldError message={erros.valorBeneficio} />
                 </div>
-
-                <div className="max-w-xs">
-                  <FieldLabel htmlFor="c-valor-maximo">Desconto máximo (R$) — opcional</FieldLabel>
-                  <input
-                    id="c-valor-maximo"
-                    inputMode="decimal"
-                    className={inputClass}
-                    placeholder="Ex.: 200,00"
-                    value={form.valorMaximoDesconto}
-                    onChange={(e) => set('valorMaximoDesconto', e.target.value)}
-                  />
-                  <p className="mt-1 text-xs text-slate-500">
-                    Teto em reais para o desconto de cada compra. Ex.: 20% com máximo de R$ 200,00 — em uma compra de
-                    R$ 8.000 o desconto será de R$ 200,00, e não de R$ 1.600,00.
-                  </p>
-                  <FieldError message={erros.valorMaximoDesconto} />
-                </div>
               </>
             )}
 
@@ -666,6 +658,15 @@ export default function NovaCampanhaPage() {
                       value={form.valorMinimo}
                       onChange={(e) => set('valorMinimo', e.target.value)}
                     />
+                    <p className="mt-1 text-xs text-slate-400">
+                      Vale só no resgate do voucher. Use 0 para não exigir mínimo. A regra de valor mínimo (etapa
+                      2) também continua valendo no resgate.
+                    </p>
+                    {avisoValorMinimo && (
+                      <p role="alert" className="mt-1 text-xs text-amber-600">
+                        {avisoValorMinimo}
+                      </p>
+                    )}
                     <FieldError message={erros.valorMinimo} />
                   </div>
                   <div>
@@ -823,10 +824,6 @@ function Revisao({
           }
         />
         <LinhaRevisao rotulo="Benefício" valor={descreverBeneficio(tipo, parseDecimalBR(form.valorBeneficio))} />
-        <LinhaRevisao
-          rotulo="Desconto máximo"
-          valor={form.valorMaximoDesconto.trim() ? formatCurrency(parseDecimalBR(form.valorMaximoDesconto)) : 'Sem limite'}
-        />
         <LinhaRevisao rotulo="Valor mínimo" valor={formatCurrency(parseDecimalBR(form.valorMinimo))} />
         <LinhaRevisao rotulo="Limite por cliente" valor={form.limiteUsoCliente} />
         <LinhaRevisao

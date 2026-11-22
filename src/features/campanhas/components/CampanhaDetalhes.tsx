@@ -261,10 +261,6 @@ export default function CampanhaDetalhes() {
         <InfoGrid
           items={[
             { label: 'Benefício', value: descreverBeneficio(tipo, campanha.valorBeneficio) },
-            {
-              label: 'Desconto máximo',
-              value: campanha.valorMaximoDesconto ? formatCurrency(campanha.valorMaximoDesconto) : 'Sem limite',
-            },
             { label: 'Vigência', value: `${formatDateOnly(campanha.dataInicio)} a ${formatDateOnly(campanha.dataFim)}` },
             { label: 'Grupo de lojas', value: nomes.grupo ?? '—' },
             {
