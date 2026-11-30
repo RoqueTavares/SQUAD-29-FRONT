@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, CalendarClock, ClipboardCheck, Megaphone, Ticket, type LucideIcon } from 'lucide-react'
+import { Activity, CalendarClock, ClipboardCheck, Download, Megaphone, Ticket, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { EmptyState, ErrorState, LoadingState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -17,6 +17,8 @@ import { STATUS_AGUARDANDO } from '@/features/aprovacao/types'
 import { getErrorMessage } from '@/lib/api-error'
 import { formatCurrency, formatDateOnly, formatDateTime } from '@/lib/utils'
 import { tomSituacaoCampanha, tomStatusCampanha } from '@/lib/status'
+import { calcularKpis, formatarKpi, periodoAnterior, variacao, type Kpi, type Variacao } from '@/features/dashboard/kpis'
+import { exportarDesempenhoCsv } from '@/features/dashboard/exportacao'
 
 interface MetricaProps {
   titulo: string
@@ -43,11 +45,26 @@ function Metrica({ titulo, valor, detalhe, icon: Icon, to, carregando }: Metrica
   return to ? <Link to={to}>{conteudo}</Link> : conteudo
 }
 
-function Indicador({ rotulo, valor, destaque = false }: { rotulo: string; valor: string | number; destaque?: boolean }) {
+function VariacaoKpi({ v }: { v: Variacao }) {
+  const Icone = v.sentido === 'baixa' ? TrendingDown : TrendingUp
+  const cor =
+    v.favoravel == null ? 'text-slate-500' : v.favoravel ? 'text-emerald-600' : 'text-red-600'
   return (
-    <div className={`rounded-xl px-4 py-3 ${destaque ? 'bg-blue-50' : 'bg-slate-50'}`}>
-      <dt className="text-xs text-slate-500">{rotulo}</dt>
-      <dd className="mt-1 text-xl font-bold text-slate-900">{valor}</dd>
+    <span className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${cor}`}>
+      <Icone className="h-3.5 w-3.5" aria-hidden="true" />
+      {v.texto}
+      <span className="font-normal text-slate-400">vs. período anterior</span>
+    </span>
+  )
+}
+
+function KpiCard({ kpi, variacaoKpi }: { kpi: Kpi; variacaoKpi: Variacao | null }) {
+  return (
+    <div className="rounded-xl bg-slate-50 px-4 py-3">
+      <dt className="text-xs font-medium text-slate-500">{kpi.titulo}</dt>
+      <dd className="mt-1 text-xl font-bold text-slate-900">{formatarKpi(kpi)}</dd>
+      <p className="mt-0.5 text-[11px] text-slate-400">{kpi.detalhe}</p>
+      {variacaoKpi && <VariacaoKpi v={variacaoKpi} />}
     </div>
   )
 }
@@ -64,12 +81,32 @@ function DesempenhoVouchers() {
   })
   const r = query.data
 
+  // Comparação só faz sentido com período completo: usa o intervalo de mesma duração logo antes.
+  const anterior = de && ate && !periodoInvalido ? periodoAnterior(de, ate) : null
+  const queryAnterior = useQuery({
+    queryKey: ['campanhas', 'desempenho-resumo', anterior?.de, anterior?.ate],
+    queryFn: () => obterDesempenhoResumo(anterior!.de, anterior!.ate),
+    enabled: !!anterior,
+  })
+
+  const kpis = r ? calcularKpis(r) : []
+  const kpisAnteriores = queryAnterior.data ? calcularKpis(queryAnterior.data) : []
+
   return (
     <Card
       title="Desempenho de vouchers"
       subtitle={r ? `${r.totalCampanhas} ${r.totalCampanhas === 1 ? 'campanha' : 'campanhas'} no período` : undefined}
       action={
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => r && exportarDesempenhoCsv(r, de, ate)}
+            disabled={!r || r.porCampanha.length === 0}
+            className={`${btnSecondary} px-3 py-1.5 text-xs`}
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Exportar CSV
+          </button>
           <label className="sr-only" htmlFor="dash-de">
             De
           </label>
@@ -110,13 +147,15 @@ function DesempenhoVouchers() {
         <EmptyState icon={Ticket} title="Nenhum voucher gerado no período" description="Ajuste o período ou aguarde novas compras elegíveis." />
       ) : (
         <div className="space-y-6">
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <Indicador rotulo="Gerados" valor={r.gerados} />
-            <Indicador rotulo="Utilizados" valor={r.porStatus.utilizado} />
-            <Indicador rotulo="Expirados" valor={r.porStatus.expirado} />
-            <Indicador rotulo="Taxa de utilização" valor={formatarPercentual(r.taxaUtilizacao)} destaque />
-            <Indicador rotulo="Clientes contemplados" valor={r.clientesContemplados} />
-            <Indicador rotulo="Desconto total" valor={formatCurrency(r.descontoTotal)} destaque />
+          <p className="text-xs text-slate-500">
+            {r.gerados} gerados · {r.porStatus.utilizado} utilizados · {r.clientesContemplados} clientes contemplados
+          </p>
+
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {kpis.map((kpi) => {
+              const anteriorKpi = kpisAnteriores.find((k) => k.id === kpi.id)
+              return <KpiCard key={kpi.id} kpi={kpi} variacaoKpi={variacao(kpi, anteriorKpi)} />
+            })}
           </dl>
 
           <div>
