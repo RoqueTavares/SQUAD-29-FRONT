@@ -2,170 +2,122 @@
 
 Interface web do sistema de gestão de campanhas e vouchers, construída com React + TypeScript.
 
----
+Este repositório é só o **front-end**. A API fica em [SQUAD-29-BACK](https://github.com/RoqueTavares/SQUAD-29-BACK), cujo README traz o guia de implantação completo (banco, variáveis de ambiente, dados de demonstração e testes).
 
 ## Pré-requisitos
 
-- [Node.js](https://nodejs.org/) 20 ou superior
-- Backend rodando (ver `SQUAD-29-BACKEND/`)
+- Node.js 20 ou superior e npm
+- Back-end rodando em `http://localhost:5000` (veja o README do `SQUAD-29-BACK`)
 
----
-
-## Instalação
+## Instalação e execução
 
 ```bash
 # Entre na pasta do projeto
-cd SQUAD-29-FRONTEND
+cd SQUAD-29-FRONT
 
-# Instale as dependências
+# Crie o arquivo de ambiente
+cp .env.example .env          # no PowerShell: Copy-Item .env.example .env
+
+# Instale as dependências e rode
 npm install
-```
-
----
-
-## Variáveis de ambiente
-
-Copie o arquivo de exemplo e ajuste se necessário:
-
-```bash
-cp .env.example .env
-```
-
-| Variável | Padrão | Descrição |
-|---|---|---|
-| `VITE_API_BASE_URL` | `http://localhost:5000` | URL base da API .NET |
-
-> Em desenvolvimento, o Vite já faz proxy de `/api` para `http://localhost:5000` automaticamente, então você não precisa alterar nada para rodar localmente.
-
----
-
-## Rodando em desenvolvimento
-
-```bash
 npm run dev
 ```
 
-Abre em **http://localhost:5173**. O proxy redireciona chamadas para `/api/*` ao backend na porta 5000.
+O sistema abre em `http://localhost:5173`.
 
-Para que o backend aceite as requisições, ele precisa ter CORS liberado para `http://localhost:5173`.
+## Variáveis de ambiente
 
----
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:5000` | URL base da API .NET. |
+
+O `.env` não é versionado. Depois de alterar uma variável, reinicie o `npm run dev`.
+
+Este projeto **não usa serviços de inteligência artificial**: não há chaves de IA para configurar.
+
+### Integração com o back-end
+
+- **CORS:** a API precisa liberar a origem do front. No `.env` do back, defina `FRONT_ORIGEM=http://localhost:5173` (sem barra no final).
+- **Sessão:** o login grava cookies HttpOnly (a requisição usa `withCredentials`). O token de acesso dura 15 minutos; quando uma requisição recebe 401, o front chama `POST /api/v1/auth/refresh` uma única vez (mesmo com várias requisições simultâneas) e repete a original. Se a renovação falhar, a sessão é encerrada e o usuário volta ao login.
+- **Cookies `Secure`:** só funcionam em HTTPS ou em `localhost`.
+- **Formato da API:** JSON em `camelCase`, enums como texto e erros como `{ "erros": [ { "campo", "codigo", "mensagem" } ] }`.
+
+## Acesso de demonstração
+
+O administrador é o definido em `SEED_ADMIN_EMAIL` / `SEED_ADMIN_SENHA` no `.env` do back. Com `SEED_DADOS_DEMONSTRACAO=true`, existem os vouchers `DEMO-DESC10`, `DEMO-USADO` e `DEMO-EXPIRADO` e o cliente de CPF `529.982.247-25`.
+
+Perfis: **Administrador**, **Gestor**, **Personalizado** e **Cliente**. O menu e as telas mudam conforme as permissões do perfil. Para criar um Gestor, entre como administrador e use **Usuários**.
+
+## Telas principais
+
+| Menu | O que faz |
+|---|---|
+| Painel | Indicadores de campanhas e desempenho de vouchers por período. |
+| Campanhas | Lista, criação (em etapas), edição, inativar/reativar e detalhes. O término não pode ser anterior a hoje; o desconto pode ter valor máximo em R$. |
+| Fila de Aprovação | Solicitações de publicação para o gestor aprovar ou rejeitar. |
+| Vouchers | Consulta por código, com histórico de status. |
+| Nova Venda | Registro de transação com validação do voucher. |
+| Histórico de operações | Log de operações com o nome do responsável (somente Administrador). |
+| Grupos de Lojas, Lojas, Canais | Cadastros. |
+| Usuários | Usuários e perfis de acesso. |
+| Meus Vouchers | Portal do cliente. |
+
+Rotas de campanha: `/campanhas`, `/campanhas/nova`, `/campanhas/:id`, `/campanhas/:id/desempenho`; aprovação: `/aprovacao`, `/aprovacao/:id`; histórico: `/historico-operacoes`.
+
+### Desempenho da campanha
+
+Em **Detalhes da campanha → Desempenho** o front consulta `GET /api/v1/campanhas/{id}/desempenho` e mostra vouchers gerados, utilizados, expirados, clientes contemplados e a taxa de utilização (utilizados ÷ gerados × 100; zero quando não há vouchers). Se a API falhar, a tela mostra o erro e permite tentar de novo; ela não inventa números. O painel usa `GET /api/v1/campanhas/desempenho-resumo`.
+
+### Histórico de operações
+
+A rota `/historico-operacoes` é protegida por perfil. A tela lista as operações da mais recente para a mais antiga, com filtros por entidade, tipo e período, consultando `GET /api/v1/logs`, que devolve o nome do responsável (`usuarioNome`).
 
 ## Outros comandos
 
 | Comando | O que faz |
 |---|---|
-| `npm run dev` | Sobe o servidor de desenvolvimento (HMR) |
-| `npm run build` | Compila TypeScript e gera o bundle em `dist/` |
-| `npm run preview` | Serve o bundle de `dist/` localmente |
-| `npm run lint` | Roda o ESLint em todos os arquivos `.ts` / `.tsx` |
+| `npm run dev` | Servidor de desenvolvimento (HMR). |
+| `npm run build` | Compila TypeScript e gera o bundle em `dist/`. |
+| `npm run preview` | Serve o bundle de `dist/` localmente. |
+| `npm run lint` | Roda o ESLint em todos os `.ts` / `.tsx`. |
 
----
+## Solução de problemas
+
+| Sintoma | Causa provável e solução |
+|---|---|
+| Erro de CORS no console do navegador | `FRONT_ORIGEM` no `.env` do back diferente de `http://localhost:5173`. Ajuste e rode `docker compose up -d --force-recreate api`. |
+| Login retorna erro de conexão | A API não está de pé ou `VITE_API_BASE_URL` está errada. Teste `http://localhost:5000/openapi/v1.json`. |
+| Login funciona mas a sessão cai | Acesse por `localhost` ou HTTPS (cookies `Secure`). |
+| Credenciais inválidas | Use o e-mail e a senha definidos no `.env` do back. O admin só é criado com a tabela `Usuario` vazia. |
+| Alterei o `.env` e nada mudou | Reinicie o `npm run dev`. |
 
 ## Estrutura de pastas
 
 ```
 src/
 ├── components/
-│   ├── ui/          # Componentes base reutilizáveis (shadcn/ui)
-│   └── layout/      # Sidebar, MainLayout
-├── features/        # Módulos por domínio
-│   ├── campanhas/   # Listagem, criação, edição e regras dinâmicas
-│   ├── aprovacao/   # Fluxo de aprovação de campanhas
-│   ├── vouchers/    # Consulta e histórico de vouchers
-│   └── vendas/      # Registro de transação com validação de voucher
+│   ├── common/      # Componentes compartilhados (Card, Modal, formulários etc.)
+│   └── layout/      # Sidebar e layout principal
+├── features/        # Módulos por domínio (campanhas, aprovacao, vouchers, vendas, usuarios, lojas, canais...)
 ├── hooks/           # Hooks compartilhados
 ├── lib/
-│   ├── api.ts       # Instância Axios configurada (auth JWT + tratamento de 401)
-│   └── utils.ts     # cn(), formatDate(), formatCurrency()
-├── pages/           # Páginas de nível raiz (Dashboard)
-├── router/          # Definição das rotas (React Router v6)
-└── types/           # Tipos globais compartilhados
+│   ├── api.ts       # Instância Axios (cookies, renovação da sessão e tratamento de 401)
+│   └── utils.ts     # Formatação e utilitários
+├── pages/           # Páginas de nível raiz (Painel)
+├── router/          # Rotas e proteção por perfil (React Router v6)
+└── types/           # Tipos globais
 ```
 
 Cada feature segue o padrão:
 
 ```
 features/<nome>/
-├── components/   # Componentes específicos da feature
+├── components/   # Componentes específicos
 ├── hooks/        # Hooks de dados (TanStack Query)
-├── pages/        # Páginas da feature
-└── types.ts      # Tipos TypeScript da feature
+├── pages/        # Páginas
+├── services/     # Chamadas à API
+└── types.ts      # Tipos TypeScript
 ```
-
----
-
-## Rotas
-
-| URL | Página |
-|---|---|
-| `/` | Dashboard |
-| `/campanhas` | Lista de campanhas |
-| `/campanhas/nova` | Criar nova campanha |
-| `/campanhas/:id` | Detalhes / editar campanha |
-| `/campanhas/:id/desempenho` | Indicadores consolidados de desempenho da campanha |
-| `/aprovacao` | Solicitações de publicação pendentes |
-| `/aprovacao/:id` | Revisar e aprovar/rejeitar solicitação |
-| `/historico-operacoes` | Histórico de operações (somente Administrador) |
-
-### Desempenho da campanha (US008)
-
-No detalhe da campanha, abra **Desempenho** para consultar os indicadores durante a vigência ou
-depois do encerramento. A tela consulta `GET /campanhas/{id}/desempenho` e espera o seguinte
-contrato JSON:
-
-```json
-{
-  "vouchers_gerados": 10,
-  "vouchers_utilizados": 4,
-  "vouchers_expirados": 2,
-  "clientes_contemplados": 7
-}
-```
-
-- **Gerados:** total de vouchers vinculados à campanha, inclusive cancelados.
-- **Utilizados:** vouchers com status `Utilizado` ou `Resgatado`.
-- **Expirados:** vouchers com status `Expirado`.
-- **Clientes contemplados:** total informado pelo endpoint para a campanha consultada.
-- **Taxa de utilização:** vouchers utilizados ÷ vouchers gerados × 100; zero quando não há vouchers.
-
-O front valida o formato e a consistência dos indicadores, calcula a taxa de utilização e permite
-buscar os dados novamente pelo botão **Atualizar**. O cache é separado pelo ID da campanha.
-
-**Dependência de integração:** a branch principal do SQUAD-29-BACK consultada em 31/10/2026 ainda
-não possui endpoint/controller de vouchers ou desempenho. Portanto, o front está ligado ao contrato
-acima, mas a consulta real exige que o backend implemente `GET /campanhas/{id}/desempenho` com
-contagens atualizadas, incluindo campanhas encerradas. Sem esse endpoint, a API retorna erro; a tela
-não substitui a resposta por números fictícios.
-
-### Histórico de operações
-
-O item **Histórico de operações** aparece apenas para o perfil Administrador e a rota
-`/historico-operacoes` também é protegida por perfil. A tela lista as operações da mais recente
-para a mais antiga, com filtros por entidade, tipo de operação e período, além de paginação local
-de 10 registros.
-
-O front espera `GET /logs-operacoes` retornar um array JSON neste formato:
-
-```json
-[
-  {
-    "id": "op-123",
-    "data_operacao": "2026-10-31T12:15:00Z",
-    "operacao": "Campanha atualizada",
-    "entidade": "Campanha",
-    "entidade_id": "cmp-456",
-    "responsavel": "Nome do administrador"
-  }
-]
-```
-
-**Dependência de integração:** o SQUAD-29-BACK contém a entidade `LogOperacao`, mas a branch
-principal consultada em 31/10/2026 não possui endpoint/controller de consulta de logs. A listagem
-real exige implementar `GET /logs-operacoes` com os campos acima, incluindo o nome do responsável.
-Até lá, a tela apresenta o erro da API e oferece nova tentativa, sem criar registros fictícios.
-
----
 
 ## Stack
 
@@ -177,5 +129,5 @@ Até lá, a tela apresenta o erro da API e oferece nova tentativa, sem criar reg
 | Server state | TanStack Query v5 |
 | Formulários | React Hook Form + Zod |
 | HTTP | Axios |
-| UI / estilos | Tailwind CSS + shadcn/ui |
+| UI / estilos | Tailwind CSS |
 | Linting | ESLint + Prettier |
