@@ -11,9 +11,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // Em dev, encaminha /api/* para a API .NET e remove o prefixo /api,
+      // já que as rotas do backend são /auth/login, /campanhas, etc.
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://localhost:5050',
         changeOrigin: true,
+        rewrite: (caminho) => caminho.replace(/^\/api/, ''),
       },
     },
   },

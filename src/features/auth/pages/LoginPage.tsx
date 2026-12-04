@@ -152,7 +152,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-5 text-center text-xs text-slate-400">
-            Use as credenciais de acesso fornecidas pelo administrador.
+            Acesse com as credenciais cadastradas no sistema.
           </p>
         </div>
       </div>
